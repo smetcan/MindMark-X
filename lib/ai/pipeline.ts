@@ -114,6 +114,11 @@ export async function startPipeline(options: {
         state.currentTweet = `${bm.authorName}: ${bm.text.slice(0, 80)}...`;
 
         try {
+          await db
+            .update(bookmarks)
+            .set({ aiStatus: "processing", aiError: null })
+            .where(eq(bookmarks.id, bm.id));
+
           // Parse media
           let mediaItems: { type: string; url: string }[] = [];
           if (bm.media) {

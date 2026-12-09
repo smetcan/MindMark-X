@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Sparkles, Tag, AlertCircle, Trash2, CheckCircle2, Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { ExternalLink, Sparkles, Tag, AlertCircle, Trash2, CheckCircle2, Clock, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
 interface MediaItem {
@@ -34,13 +34,16 @@ export default function BookmarkCard({
   onDelete,
   onTagClick,
   onAnalyze,
+  isAnalyzing = false,
 }: {
   bookmark: BookmarkData;
   onDelete: (id: string) => void;
   onTagClick?: (tag: string) => void;
   onAnalyze?: (id: string) => void;
+  isAnalyzing?: boolean;
 }) {
   const [analyzing, setAnalyzing] = useState(false);
+  const isBusy = Boolean(isAnalyzing) || analyzing || bookmark.aiStatus === "processing";
   const [expanded, setExpanded] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -78,7 +81,7 @@ export default function BookmarkCard({
   }
 
   const handleAnalyzeClick = async () => {
-    if (analyzing || !onAnalyze) return;
+    if (isBusy || !onAnalyze) return;
     setAnalyzing(true);
     try {
       await onAnalyze(bookmark.id);
@@ -176,13 +179,18 @@ export default function BookmarkCard({
           </div>
         )}
 
-        {/* AI Summary (if analyzed) */}
-        {bookmark.summary && (
+        {/* AI Summary (if analyzing or analyzed) */}
+        {isBusy ? (
+          <div className="mb-3.5 p-3 rounded-xl bg-blue-950/20 border border-blue-900/30 text-xs text-blue-200/90 leading-relaxed flex items-center gap-2">
+            <Loader2 size={14} className="text-blue-400 animate-spin shrink-0" />
+            <span>Yapay zeka özeti hazırlanıyor...</span>
+          </div>
+        ) : bookmark.summary ? (
           <div className="mb-3.5 p-3 rounded-xl bg-blue-950/20 border border-blue-900/30 text-xs text-blue-200/90 leading-relaxed flex items-start gap-2">
             <Sparkles size={14} className="text-blue-400 shrink-0 mt-0.5" />
             <span>{bookmark.summary}</span>
           </div>
-        )}
+        ) : null}
 
         {/* Vision OCR text snippet if available */}
         {bookmark.visionText && (
@@ -213,30 +221,38 @@ export default function BookmarkCard({
           )}
 
           {/* Status Badge */}
-          {bookmark.aiStatus === "success" && (
-            <span className="flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-medium">
-              <CheckCircle2 size={12} /> Analiz Edildi
+          {isBusy ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-md font-medium">
+              <Loader2 size={12} className="animate-spin" /> Analiz Ediliyor...
             </span>
-          )}
-          {bookmark.aiStatus === "pending" && (
-            <button
-              onClick={handleAnalyzeClick}
-              disabled={analyzing}
-              className="flex items-center gap-1 text-[11px] text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
-              title="Şimdi Analiz Et"
-            >
-              <Clock size={12} /> {analyzing ? "Analiz Ediliyor..." : "Analiz Et"}
-            </button>
-          )}
-          {bookmark.aiStatus === "failed" && (
-            <button
-              onClick={handleAnalyzeClick}
-              disabled={analyzing}
-              className="flex items-center gap-1 text-[11px] text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
-              title={bookmark.aiError || "Hata oluştu. Tekrar denemek için tıklayın."}
-            >
-              <AlertCircle size={12} /> {analyzing ? "Deneniyor..." : "Tekrar Dene"}
-            </button>
+          ) : (
+            <>
+              {bookmark.aiStatus === "success" && (
+                <span className="flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-medium">
+                  <CheckCircle2 size={12} /> Analiz Edildi
+                </span>
+              )}
+              {bookmark.aiStatus === "pending" && (
+                <button
+                  onClick={handleAnalyzeClick}
+                  disabled={isBusy}
+                  className="flex items-center gap-1 text-[11px] text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
+                  title="Şimdi Analiz Et"
+                >
+                  <Clock size={12} /> Analiz Et
+                </button>
+              )}
+              {bookmark.aiStatus === "failed" && (
+                <button
+                  onClick={handleAnalyzeClick}
+                  disabled={isBusy}
+                  className="flex items-center gap-1 text-[11px] text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
+                  title={bookmark.aiError || "Hata oluştu. Tekrar denemek için tıklayın."}
+                >
+                  <AlertCircle size={12} /> Tekrar Dene
+                </button>
+              )}
+            </>
           )}
         </div>
 

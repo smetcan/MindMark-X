@@ -6,6 +6,7 @@ import { eq, desc, like, or, and, sql } from "drizzle-orm";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id")?.trim() || "";
     const search = searchParams.get("search")?.trim() || "";
     const categoryId = searchParams.get("categoryId")?.trim() || "";
     const tag = searchParams.get("tag")?.trim() || "";
@@ -14,6 +15,10 @@ export async function GET(req: NextRequest) {
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
     const conditions = [];
+
+    if (id) {
+      conditions.push(eq(bookmarks.id, id));
+    }
 
     if (search) {
       const s = `%${search}%`;

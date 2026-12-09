@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import BookmarkCard, { BookmarkData } from "@/components/bookmark-card";
 import BookmarkFilter from "@/components/bookmark-filter";
 import { Upload, Sparkles, RefreshCw, Layers, Trash2 } from "lucide-react";
@@ -17,6 +17,30 @@ export default function Home() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [selectedTag, setSelectedTag] = useState("");
+  const [analyzingIds, setAnalyzingIds] = useState<Set<string>>(() => new Set());
+  const pollTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = pollTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  const stopAnalyzing = useCallback((id: string) => {
+    const timer = pollTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      pollTimersRef.current.delete(id);
+    }
+    setAnalyzingIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
 
   const loadBookmarks = useCallback(async () => {
     setLoading(true);
@@ -87,17 +111,70 @@ export default function Home() {
   };
 
   const handleSingleAnalyze = async (id: string) => {
+    if (analyzingIds.has(id)) return;
+    setAnalyzingIds((prev) => new Set(prev).add(id));
+
     try {
       const res = await fetch("/api/pipeline", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bookmarkIds: [id] }),
       });
-      if (res.ok) {
-        // Poll for a couple seconds
-        setTimeout(() => loadBookmarks(), 2500);
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data.started === false) {
+        stopAnalyzing(id);
+        const msg =
+          data.message === "Pipeline is already running."
+            ? "Başka bir analiz işlemi devam ediyor, lütfen tamamlanmasını bekleyin."
+            : data.error || data.message || "Analiz başlatılamadı.";
+        alert(msg);
+        return;
       }
-    } catch (err) {
+
+      const pollBookmark = async (attempt: number) => {
+        try {
+          const pollRes = await fetch(`/api/bookmarks?id=${encodeURIComponent(id)}&limit=1`);
+          const pollData = await pollRes.json().catch(() => ({}));
+          const row: BookmarkData | undefined = pollData.bookmarks?.[0];
+
+          if (row && (row.aiStatus === "success" || row.aiStatus === "failed")) {
+            setBookmarks((prev) => prev.map((b) => (b.id === id ? row : b)));
+            stopAnalyzing(id);
+            return;
+          }
+
+          if (attempt >= 75) {
+            stopAnalyzing(id);
+            loadBookmarks();
+            return;
+          }
+
+          if (attempt >= 3 && row?.aiStatus === "pending") {
+            const statusRes = await fetch("/api/pipeline").catch(() => null);
+            const statusData = statusRes ? await statusRes.json().catch(() => null) : null;
+            if (statusData && statusData.isRunning === false) {
+              setBookmarks((prev) => prev.map((b) => (b.id === id ? row : b)));
+              stopAnalyzing(id);
+              return;
+            }
+          }
+        } catch {
+          // Retry on transient poll failure until max attempts
+        }
+
+        const nextTimer = setTimeout(() => {
+          void pollBookmark(attempt + 1);
+        }, 1200);
+        pollTimersRef.current.set(id, nextTimer);
+      };
+
+      const initialTimer = setTimeout(() => {
+        void pollBookmark(1);
+      }, 1200);
+      pollTimersRef.current.set(id, initialTimer);
+    } catch {
+      stopAnalyzing(id);
       alert("Analiz başlatılamadı.");
     }
   };
@@ -201,6 +278,7 @@ export default function Home() {
               onDelete={handleDelete}
               onTagClick={(tag) => setSelectedTag(tag)}
               onAnalyze={handleSingleAnalyze}
+              isAnalyzing={analyzingIds.has(bm.id)}
             />
           ))}
         </div>

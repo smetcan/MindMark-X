@@ -1,3 +1,33 @@
+## 2026-12-09 14:54 — Tekil Kart Analizinde Canlı Spinner ve Özet Gelene Kadar İzleme Eklendi
+
+- **Type:** `Fix`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Kart Arayüzü (components/bookmark-card.tsx), Ana Sayfa (app/page.tsx), Pipeline & Bookmarks API`
+
+### Summary
+Kart üzerindeki `Analiz Et` veya `Tekrar Dene` butonuna basıldığında `POST /api/pipeline` isteğinin hemen dönmesi nedeniyle butonun anında eski haline dönmesi ve 2,5 saniyeden uzun süren analizlerde kartın yenilenmemesi sorunu giderildi. Artık analiz tamamlanıp yapay zeka özeti, kategorisi ve etiketleri karta düşene kadar hem rozet üzerinde hem de özet kutusu alanında canlı dönen spinner gösterilmektedir.
+
+### Changes
+- `lib/ai/pipeline.ts`:
+  - `processNext()` içinde her yer imi işlenmeye başlanmadan önce `aiStatus` değeri `"processing"` olarak güncellendi.
+- `app/api/bookmarks/route.ts`:
+  - `GET /api/bookmarks` ucuna tekil kayıt sorgulamak için `id` sorgu parametresi filtresi eklendi.
+- `app/page.tsx`:
+  - `analyzingIds` ve zamanlayıcı temizleme (`pollTimersRef`) eklendi; `handleSingleAnalyze` başlatma hatasını veya çalışan pipeline durumunu Türkçe uyarıyla bildirir ve `aiStatus` `"success"` ya da `"failed"` olana kadar 1,2 saniyede bir `/api/bookmarks?id=...&limit=1` üzerinden yalnızca ilgili kartı günceller.
+- `components/bookmark-card.tsx`:
+  - `isAnalyzing` prop'u ve `aiStatus === "processing"` kontrolü ile `Loader2` spinner'lı `Analiz Ediliyor...` rozeti ve `Yapay zeka özeti hazırlanıyor...` özet yükleme kutusu eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Değişiklikler yerel çalışma alanında doğrulandı; Git push ve Contabo VPS dağıtımı kullanıcı onayı sonrasında yapılacaktır.
+
 ## 2026-12-09 14:37 — Bookmarklet Sürükle-Bırak Boyut Sınırı ve Bağlantı Kararlılığı Düzeltildi
 
 - **Type:** `Fix`
