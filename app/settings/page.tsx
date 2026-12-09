@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Save, Plus, Trash2, CheckCircle2, Eye, EyeOff, Key, FolderSync } from "lucide-react";
+import { Settings as SettingsIcon, Plus, Trash2, CheckCircle2, Eye, EyeOff, Key, FolderSync } from "lucide-react";
+import {
+  AI_PROVIDERS,
+  getProviderMeta,
+  maskApiKey,
+  type AiProfile,
+  type AiProviderId,
+} from "@/lib/ai/profiles";
 
 interface Category {
   id: string;
@@ -10,93 +17,29 @@ interface Category {
   description: string;
 }
 
-interface ProviderDef {
-  id: "google" | "openai" | "anthropic" | "deepseek" | "openrouter";
-  name: string;
-  badge?: string;
-  description: string;
-  keyField: string;
-  modelField: string;
-  defaultModel: string;
-  placeholder: string;
-  envVar: string;
-}
-
-const AI_PROVIDERS: ProviderDef[] = [
-  {
-    id: "google",
-    name: "Google Gemini",
-    badge: "Önerilen",
-    description: "Ücretsiz kota ve hızlı Vision OCR desteği",
-    keyField: "google_api_key",
-    modelField: "google_model",
-    defaultModel: "gemini-2.5-flash",
-    placeholder: "AIzaSy...",
-    envVar: "GOOGLE_API_KEY",
-  },
-  {
-    id: "openai",
-    name: "OpenAI",
-    description: "api.openai.com (GPT-4o, GPT-4o-mini)",
-    keyField: "openai_api_key",
-    modelField: "openai_model",
-    defaultModel: "gpt-4o-mini",
-    placeholder: "sk-proj-...",
-    envVar: "OPENAI_API_KEY",
-  },
-  {
-    id: "anthropic",
-    name: "Anthropic Claude",
-    description: "api.anthropic.com (Claude 3.5 Haiku/Sonnet)",
-    keyField: "anthropic_api_key",
-    modelField: "anthropic_model",
-    defaultModel: "claude-3-5-haiku-20241022",
-    placeholder: "sk-ant-...",
-    envVar: "ANTHROPIC_API_KEY",
-  },
-  {
-    id: "deepseek",
-    name: "DeepSeek",
-    description: "api.deepseek.com",
-    keyField: "deepseek_api_key",
-    modelField: "deepseek_model",
-    defaultModel: "deepseek-chat",
-    placeholder: "sk-...",
-    envVar: "DEEPSEEK_API_KEY",
-  },
-  {
-    id: "openrouter",
-    name: "OpenRouter",
-    description: "openrouter.ai (Çoklu model erişimi)",
-    keyField: "openrouter_api_key",
-    modelField: "openrouter_model",
-    defaultModel: "deepseek/deepseek-chat",
-    placeholder: "sk-or-v1-...",
-    envVar: "OPENROUTER_API_KEY",
-  },
-];
-
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, string>>({
     active_provider: "google",
-    google_api_key: "",
-    google_model: "gemini-2.5-flash",
-    openai_api_key: "",
-    openai_model: "gpt-4o-mini",
-    anthropic_api_key: "",
-    anthropic_model: "claude-3-5-haiku-20241022",
-    deepseek_api_key: "",
-    deepseek_model: "deepseek-chat",
-    openrouter_api_key: "",
-    openrouter_model: "deepseek/deepseek-chat",
     enable_vision: "true",
     obsidian_vault_path: "C:\\Users\\smetc\\Documents\\Obsidian Vault\\30-Kaynaklar\\X Yer İmlerim",
   });
   const [categories, setCategories] = useState<Category[]>([]);
   const [envProviders, setEnvProviders] = useState<Record<string, boolean>>({});
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [profiles, setProfiles] = useState<AiProfile[]>([]);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [newProfile, setNewProfile] = useState<{
+    provider: AiProviderId;
+    model: string;
+    apiKey: string;
+  }>({
+    provider: "google",
+    model: "gemini-2.5-flash",
+    apiKey: "",
+  });
+  const [showNewKey, setShowNewKey] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
   const [syncingObsidian, setSyncingObsidian] = useState(false);
   const [obsidianResult, setObsidianResult] = useState<{
     created: number;
@@ -116,37 +59,122 @@ export default function SettingsPage() {
         if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings }));
         if (data.categories) setCategories(data.categories);
         if (data.envProviders) setEnvProviders(data.envProviders);
+        if (Array.isArray(data.profiles)) setProfiles(data.profiles);
+        if (data.activeProfileId !== undefined) setActiveProfileId(data.activeProfileId);
       })
       .catch(() => {});
   }, []);
 
-  const activeProvider =
-    AI_PROVIDERS.find((p) => p.id === settings.active_provider) || AI_PROVIDERS[0];
-  const configuredProviders = AI_PROVIDERS.filter(
-    (p) => Boolean(settings[p.keyField]?.trim()) || Boolean(envProviders[p.id])
-  );
-  const activeHasDbKey = Boolean(settings[activeProvider.keyField]?.trim());
-  const activeHasEnvKey = Boolean(envProviders[activeProvider.id]);
+  const flashProfileFeedback = (msg: string) => {
+    setProfileFeedback(msg);
+    setTimeout(() => setProfileFeedback(null), 3000);
+  };
 
-  const handleSaveSettings = async () => {
-    setSaving(true);
-    setSaved(false);
+  const handleAddProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProfile.apiKey.trim()) {
+      alert("Lütfen bir API Key girin.");
+      return;
+    }
+
+    setProfileBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          provider: newProfile.provider,
+          model: newProfile.model,
+          apiKey: newProfile.apiKey,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Profil eklenemedi.");
+        return;
+      }
+      setProfiles(data.profiles || []);
+      setActiveProfileId(data.activeProfileId ?? null);
+      setNewProfile((prev) => ({ ...prev, apiKey: "" }));
+      setShowNewKey(false);
+      flashProfileFeedback("Profil eklendi!");
+    } catch {
+      alert("Profil eklenirken hata oluştu.");
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleActivateProfile = async (id: string) => {
+    setProfileBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "activate", id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Aktif profil değiştirilemedi.");
+        return;
+      }
+      setProfiles(data.profiles || []);
+      setActiveProfileId(data.activeProfileId ?? null);
+      flashProfileFeedback("Aktif sağlayıcı güncellendi!");
+    } catch {
+      alert("Aktif profil güncellenemedi.");
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleDeleteProfile = async (profile: AiProfile) => {
+    const meta = getProviderMeta(profile.provider);
+    if (!confirm(`${meta.name} (${profile.model}) profilini silmek istediğinize emin misiniz?`)) {
+      return;
+    }
+    setProfileBusy(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id: profile.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Profil silinemedi.");
+        return;
+      }
+      setProfiles(data.profiles || []);
+      setActiveProfileId(data.activeProfileId ?? null);
+      flashProfileFeedback("Profil silindi.");
+    } catch {
+      alert("Profil silinirken hata oluştu.");
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+
+  const handleToggleVision = async (checked: boolean) => {
+    const nextValue = checked ? "true" : "false";
+    setSettings((prev) => ({ ...prev, enable_vision: nextValue }));
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({ enable_vision: nextValue }),
       });
       if (res.ok) {
-        setSaved(true);
-        setTimeout(() => setSaved(false), 3000);
+        flashProfileFeedback("Görsel analizi ayarı kaydedildi.");
       }
-    } catch (err) {
-      alert("Ayarlar kaydedilemedi.");
-    } finally {
-      setSaving(false);
+    } catch {
+      alert("Görsel analizi ayarı kaydedilemedi.");
     }
   };
+
+  const selectedMeta = getProviderMeta(newProfile.provider);
+  const activeEnvList = AI_PROVIDERS.filter((p) => Boolean(envProviders[p.id]));
 
   const handleSyncObsidian = async () => {
     setSyncingObsidian(true);
@@ -229,156 +257,211 @@ export default function SettingsPage() {
       {/* AI Providers Section */}
       <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-            <Key size={18} className="text-blue-400" /> Yapay Zeka Sağlayıcısı
-          </h2>
-          {activeProvider.badge && (
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
-              {activeProvider.badge}
+          <div>
+            <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
+              <Key size={18} className="text-blue-400" /> Yapay Zeka Sağlayıcıları &amp; API Anahtarları
+            </h2>
+            <p className="text-xs text-zinc-400 mt-1">
+              Birden fazla sağlayıcı, model ve API anahtarı ekleyip tek tıkla aktif olanı seçebilirsiniz.
+            </p>
+          </div>
+          {profileFeedback && (
+            <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium animate-in fade-in">
+              <CheckCircle2 size={15} /> {profileFeedback}
             </span>
           )}
         </div>
 
-        {/* Single Unified Provider Form */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="ai-provider-select"
-                className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5"
-              >
-                Aktif Sağlayıcı
-              </label>
-              <select
-                id="ai-provider-select"
-                value={activeProvider.id}
-                onChange={(e) => {
-                  setSettings({ ...settings, active_provider: e.target.value });
-                  setShowApiKey(false);
-                }}
-                className="w-full px-3.5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-medium text-zinc-100 focus:outline-none focus:border-blue-500/60"
-              >
-                {AI_PROVIDERS.map((p) => {
-                  const isConfigured =
-                    Boolean(settings[p.keyField]?.trim()) || Boolean(envProviders[p.id]);
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {isConfigured ? " ✓" : ""}
-                    </option>
-                  );
-                })}
-              </select>
-              <p className="text-[11px] text-zinc-500 mt-1.5">{activeProvider.description}</p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="ai-provider-model"
-                className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5"
-              >
-                Model
-              </label>
-              <input
-                id="ai-provider-model"
-                type="text"
-                value={settings[activeProvider.modelField] ?? activeProvider.defaultModel}
-                onChange={(e) =>
-                  setSettings({ ...settings, [activeProvider.modelField]: e.target.value })
-                }
-                placeholder={activeProvider.defaultModel}
-                className="w-full px-3.5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-              <p className="text-[11px] text-zinc-500 mt-1.5">
-                Varsayılan: <span className="font-mono text-zinc-400">{activeProvider.defaultModel}</span>
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <label
-                htmlFor="ai-provider-apikey"
-                className="text-xs font-semibold text-zinc-400 uppercase tracking-wider"
-              >
-                {activeProvider.name} API Key
-              </label>
-              <span
-                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
-                  activeHasDbKey
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                    : activeHasEnvKey
-                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                }`}
-              >
-                {activeHasDbKey
-                  ? "SQLite'da kayıtlı"
-                  : activeHasEnvKey
-                  ? `.env (${activeProvider.envVar}) aktif`
-                  : "Anahtar girilmedi"}
+        {/* Saved Profiles List */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+              Kayıtlı Sağlayıcılar ({profiles.length})
+            </span>
+            {activeEnvList.length > 0 && (
+              <span className="text-[11px] text-blue-400">
+                .env fallback aktif: {activeEnvList.map((p) => p.name).join(", ")}
               </span>
-            </div>
-
-            <div className="relative">
-              <input
-                id="ai-provider-apikey"
-                type={showApiKey ? "text" : "password"}
-                value={settings[activeProvider.keyField] || ""}
-                onChange={(e) =>
-                  setSettings({ ...settings, [activeProvider.keyField]: e.target.value })
-                }
-                placeholder={activeProvider.placeholder}
-                className="w-full pl-3.5 pr-10 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-              <button
-                type="button"
-                onClick={() => setShowApiKey((prev) => !prev)}
-                aria-label={showApiKey ? "API anahtarını gizle" : "API anahtarını göster"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
-              >
-                {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
+            )}
           </div>
 
-          {configuredProviders.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[11px] text-zinc-500">Tanımlı sağlayıcılar:</span>
-              {configuredProviders.map((p) => {
-                const isSelected = p.id === activeProvider.id;
+          {profiles.length === 0 ? (
+            <div className="p-4 rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 text-xs text-zinc-400 text-center">
+              Henüz kayıtlı API anahtarı yok. Aşağıdaki formdan sağlayıcı, model ve anahtar ekleyebilirsiniz.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {profiles.map((profile) => {
+                const meta = getProviderMeta(profile.provider);
+                const isActive = profile.id === activeProfileId;
+                const isRevealed = Boolean(revealedIds[profile.id]);
+
                 return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setSettings({ ...settings, active_provider: p.id });
-                      setShowApiKey(false);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
-                      isSelected
-                        ? "bg-blue-600/20 text-blue-300 border-blue-500/40"
-                        : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
+                  <div
+                    key={profile.id}
+                    className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                      isActive
+                        ? "bg-blue-950/20 border-blue-500/40"
+                        : "bg-zinc-950/60 border-zinc-800/80"
                     }`}
                   >
-                    ✓ {p.name}
-                  </button>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-zinc-100">{meta.name}</span>
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">
+                          {profile.model}
+                        </span>
+                        {isActive && (
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            ✓ Aktif
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                        <span className="truncate">
+                          {isRevealed ? profile.apiKey : maskApiKey(profile.apiKey)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedIds((prev) => ({
+                              ...prev,
+                              [profile.id]: !prev[profile.id],
+                            }))
+                          }
+                          aria-label={isRevealed ? "Anahtarı gizle" : "Anahtarı göster"}
+                          className="text-zinc-500 hover:text-zinc-200 shrink-0"
+                        >
+                          {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          disabled={profileBusy}
+                          onClick={() => handleActivateProfile(profile.id)}
+                          className="px-3 py-1.5 bg-zinc-800 hover:bg-blue-600 text-zinc-200 hover:text-white border border-zinc-700 hover:border-blue-500 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                        >
+                          Aktif Yap
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={() => handleDeleteProfile(profile)}
+                        title="Profili Sil"
+                        aria-label="Profili Sil"
+                        className="p-1.5 text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
             </div>
           )}
-
-          <p className="text-[11px] text-zinc-500 pt-1 border-t border-zinc-800/80">
-            Buraya girdiğiniz API anahtarı yerel SQLite veritabanına (VPS&apos;te <code className="text-zinc-400">chmod 600</code>) kaydedilir. Boş bırakılırsa sunucudaki <code className="text-zinc-400">{activeProvider.envVar}</code> ortam değişkeni kullanılır.
-          </p>
         </div>
+
+        {/* Add New Provider / API Key Form */}
+        <form
+          onSubmit={handleAddProfile}
+          className="p-4 rounded-xl bg-zinc-950 border border-zinc-800/80 space-y-3"
+        >
+          <span className="block font-semibold text-xs text-zinc-300 uppercase tracking-wider">
+            Yeni Sağlayıcı / Anahtar Ekle
+          </span>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-3">
+              <label htmlFor="new-ai-provider" className="block text-[11px] text-zinc-400 mb-1">
+                Sağlayıcı
+              </label>
+              <select
+                id="new-ai-provider"
+                value={newProfile.provider}
+                onChange={(e) => {
+                  const nextProvider = e.target.value as AiProviderId;
+                  const meta = getProviderMeta(nextProvider);
+                  setNewProfile({
+                    ...newProfile,
+                    provider: nextProvider,
+                    model: meta.defaultModel,
+                  });
+                }}
+                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-100 focus:outline-none focus:border-blue-500/60"
+              >
+                {AI_PROVIDERS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3">
+              <label htmlFor="new-ai-model" className="block text-[11px] text-zinc-400 mb-1">
+                Model
+              </label>
+              <input
+                id="new-ai-model"
+                type="text"
+                value={newProfile.model}
+                onChange={(e) => setNewProfile({ ...newProfile, model: e.target.value })}
+                placeholder={selectedMeta.defaultModel}
+                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+              />
+            </div>
+
+            <div className="md:col-span-4">
+              <label htmlFor="new-ai-apikey" className="block text-[11px] text-zinc-400 mb-1">
+                API Key
+              </label>
+              <div className="relative">
+                <input
+                  id="new-ai-apikey"
+                  type={showNewKey ? "text" : "password"}
+                  value={newProfile.apiKey}
+                  onChange={(e) => setNewProfile({ ...newProfile, apiKey: e.target.value })}
+                  placeholder={selectedMeta.placeholder}
+                  className="w-full pl-3 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewKey((prev) => !prev)}
+                  aria-label={showNewKey ? "Anahtarı gizle" : "Anahtarı göster"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                >
+                  {showNewKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={profileBusy}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                <Plus size={14} /> Ekle
+              </button>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-zinc-500">
+            Eklenen anahtarlar yerel SQLite veritabanında (VPS&apos;te <code className="text-zinc-400">chmod 600</code>) saklanır; aktif profil yoksa <code className="text-zinc-400">.env</code> değişkenleri fallback olarak kullanılır.
+          </p>
+        </form>
 
         {/* Vision OCR Toggle */}
         <div className="flex items-center justify-between p-4 rounded-xl bg-zinc-950/40 border border-zinc-800/80">
           <div className="flex items-center gap-3">
             <Eye size={18} className="text-blue-400" />
             <div>
-              <span className="font-semibold text-sm text-zinc-200">Görsel Analizi & OCR</span>
+              <span className="font-semibold text-sm text-zinc-200">Görsel Analizi &amp; OCR</span>
               <p className="text-xs text-zinc-500">
                 Görsel içeren tweetlerde resimdeki metinleri (OCR) okuyup yapay zeka analizine katar.
               </p>
@@ -387,27 +470,9 @@ export default function SettingsPage() {
           <input
             type="checkbox"
             checked={settings.enable_vision === "true"}
-            onChange={(e) =>
-              setSettings({ ...settings, enable_vision: e.target.checked ? "true" : "false" })
-            }
+            onChange={(e) => handleToggleVision(e.target.checked)}
             className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
           />
-        </div>
-
-        {/* Save Button */}
-        <div className="flex items-center justify-end gap-3 pt-2">
-          {saved && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium animate-in fade-in">
-              <CheckCircle2 size={15} /> Ayarlar kaydedildi!
-            </span>
-          )}
-          <button
-            onClick={handleSaveSettings}
-            disabled={saving}
-            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-500/20 transition-all cursor-pointer"
-          >
-            <Save size={15} /> {saving ? "Kaydediliyor..." : "Ayarları Kaydet"}
-          </button>
         </div>
       </div>
 

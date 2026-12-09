@@ -4,6 +4,7 @@ import { eq, or, inArray, and } from "drizzle-orm";
 import { analyzeWithGemini, extractOcrWithGemini } from "./gemini";
 import { analyzeWithAnthropic, extractOcrWithAnthropic } from "./anthropic";
 import { analyzeWithOpenAICompat, extractOcrWithOpenAI, extractOcrWithOpenRouter } from "./openai-compat";
+import { getProviderMeta, resolveActiveAiConfig } from "./profiles";
 import { BookmarkAnalysisInput, CategoryInfo } from "./types";
 
 interface PipelineState {
@@ -46,31 +47,19 @@ export async function startPipeline(options: {
 
   // Load all settings
   const settingsRows = await db.select().from(settings);
-  const config = new Map(settingsRows.map((s) => [s.key, s.value]));
+  const configObj = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
-  const provider = config.get("active_provider") || "google";
-  const googleKey = config.get("google_api_key") || process.env.GOOGLE_API_KEY || "";
-  const deepseekKey = config.get("deepseek_api_key") || process.env.DEEPSEEK_API_KEY || "";
-  const openrouterKey = config.get("openrouter_api_key") || process.env.OPENROUTER_API_KEY || "";
-  const openaiKey = config.get("openai_api_key") || process.env.OPENAI_API_KEY || "";
-  const anthropicKey = config.get("anthropic_api_key") || process.env.ANTHROPIC_API_KEY || "";
-  const enableVision = config.get("enable_vision") === "true";
+  const activeAi = resolveActiveAiConfig(configObj, process.env);
+  const provider = activeAi.provider;
+  const activeKey = activeAi.apiKey;
+  const activeModel = activeAi.model;
+  const enableVision = configObj.enable_vision === "true";
 
   // Validate API key for active provider
-  if (provider === "google" && !googleKey) {
-    throw new Error("Google Gemini API Key is missing. Please set it in Settings.");
-  }
-  if (provider === "openai" && !openaiKey) {
-    throw new Error("OpenAI API Key is missing. Please set it in Settings.");
-  }
-  if (provider === "anthropic" && !anthropicKey) {
-    throw new Error("Anthropic API Key is missing. Please set it in Settings.");
-  }
-  if (provider === "deepseek" && !deepseekKey) {
-    throw new Error("DeepSeek API Key is missing. Please set it in Settings.");
-  }
-  if (provider === "openrouter" && !openrouterKey) {
-    throw new Error("OpenRouter API Key is missing. Please set it in Settings.");
+  if (!activeKey) {
+    throw new Error(
+      `${getProviderMeta(provider).name} API Key is missing. Please add/activate a profile in Settings.`
+    );
   }
 
   // Fetch categories
@@ -138,30 +127,14 @@ export async function startPipeline(options: {
           if (enableVision && !visionText && mediaItems.length > 0) {
             const photo = mediaItems.find((m) => m.type === "photo" && m.url);
             if (photo) {
-              if (provider === "google" && googleKey) {
-                visionText = await extractOcrWithGemini(
-                  photo.url,
-                  googleKey,
-                  config.get("google_model") || "gemini-2.5-flash"
-                );
-              } else if (provider === "openai" && openaiKey) {
-                visionText = await extractOcrWithOpenAI(
-                  photo.url,
-                  openaiKey,
-                  config.get("openai_model") || "gpt-4o-mini"
-                );
-              } else if (provider === "anthropic" && anthropicKey) {
-                visionText = await extractOcrWithAnthropic(
-                  photo.url,
-                  anthropicKey,
-                  config.get("anthropic_model") || "claude-3-5-haiku-20241022"
-                );
-              } else if (provider === "openrouter" && openrouterKey) {
-                visionText = await extractOcrWithOpenRouter(
-                  photo.url,
-                  openrouterKey,
-                  config.get("openrouter_model") || "google/gemini-flash-1.5"
-                );
+              if (provider === "google") {
+                visionText = await extractOcrWithGemini(photo.url, activeKey, activeModel);
+              } else if (provider === "openai") {
+                visionText = await extractOcrWithOpenAI(photo.url, activeKey, activeModel);
+              } else if (provider === "anthropic") {
+                visionText = await extractOcrWithAnthropic(photo.url, activeKey, activeModel);
+              } else if (provider === "openrouter") {
+                visionText = await extractOcrWithOpenRouter(photo.url, activeKey, activeModel);
               }
             }
           }
@@ -180,37 +153,29 @@ export async function startPipeline(options: {
 
           let result;
           if (provider === "google") {
-            result = await analyzeWithGemini(
-              input,
-              googleKey,
-              config.get("google_model") || "gemini-2.5-flash"
-            );
+            result = await analyzeWithGemini(input, activeKey, activeModel);
           } else if (provider === "openai") {
             result = await analyzeWithOpenAICompat(
               input,
-              openaiKey,
+              activeKey,
               "https://api.openai.com/v1",
-              config.get("openai_model") || "gpt-4o-mini"
+              activeModel
             );
           } else if (provider === "anthropic") {
-            result = await analyzeWithAnthropic(
-              input,
-              anthropicKey,
-              config.get("anthropic_model") || "claude-3-5-haiku-20241022"
-            );
+            result = await analyzeWithAnthropic(input, activeKey, activeModel);
           } else if (provider === "deepseek") {
             result = await analyzeWithOpenAICompat(
               input,
-              deepseekKey,
+              activeKey,
               "https://api.deepseek.com",
-              config.get("deepseek_model") || "deepseek-chat"
+              activeModel
             );
           } else {
             result = await analyzeWithOpenAICompat(
               input,
-              openrouterKey,
+              activeKey,
               "https://openrouter.ai/api/v1",
-              config.get("openrouter_model") || "deepseek/deepseek-chat"
+              activeModel
             );
           }
 

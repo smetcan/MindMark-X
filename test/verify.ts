@@ -2,6 +2,11 @@ import { cleanRawOutput, parseAndResolveAnalysis } from "../lib/ai/sanitizer";
 import { parseTweetData } from "../lib/import/parser";
 import { buildImportCorsHeaders, isAllowedImportOrigin } from "../lib/import/cors";
 import { buildBookmarkletScript, getBookmarkletHref } from "../lib/import/bookmarklet";
+import {
+  maskApiKey,
+  parseProfilesFromConfig,
+  resolveActiveAiConfig,
+} from "../lib/ai/profiles";
 import { db } from "../lib/db";
 import { bookmarks, categories } from "../lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -143,6 +148,49 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   assert(jsBody.includes("MINDMARK_IMPORT_RESULT"), "Minified bookmarklet missing bridge result event");
   assert(jsBody.includes("/import?bridge=1"), "Minified bookmarklet missing bridge URL");
   console.log("CORS allowlist & Bookmarklet syntax/token/bridge checks passed!");
+
+  console.log("\n=== 5. Testing Multi-Profile AI Configuration ===");
+  const maskedLong = maskApiKey("AIzaSyD1234567890ABCD");
+  assert(maskedLong.startsWith("AIzaSy") && maskedLong.endsWith("ABCD"), "Long key mask prefix/suffix mismatch");
+  assert(!maskedLong.includes("1234567890"), "Long key mask leaked middle characters");
+  const maskedShort = maskApiKey("sk-12345");
+  assert(maskedShort.endsWith("45") && !maskedShort.includes("123"), "Short key mask leaked characters");
+
+  const migrated = parseProfilesFromConfig({
+    active_provider: "google",
+    google_api_key: "AIzaLegacyTestKey",
+    google_model: "gemini-2.5-pro",
+  });
+  assert(migrated.profiles.length === 1, "Legacy auto-migration failed");
+  assert(migrated.profiles[0].id === "legacy-google", "Legacy profile ID mismatch");
+  assert(migrated.profiles[0].model === "gemini-2.5-pro", "Legacy model migration mismatch");
+  assert(migrated.activeProfileId === "legacy-google", "Legacy activeProfileId mismatch");
+
+  const multiProfiles = [
+    {
+      id: "prof-flash",
+      provider: "google",
+      model: "gemini-2.5-flash",
+      apiKey: "AIzaFlashKey12345",
+      createdAt: "2026-12-09T10:00:00Z",
+    },
+    {
+      id: "prof-pro",
+      provider: "google",
+      model: "gemini-2.5-pro",
+      apiKey: "AIzaProKey67890",
+      createdAt: "2026-12-09T10:05:00Z",
+    },
+  ];
+  const resolvedPro = resolveActiveAiConfig({
+    ai_profiles: JSON.stringify(multiProfiles),
+    active_profile_id: "prof-pro",
+    active_provider: "google",
+  });
+  assert(resolvedPro.profileId === "prof-pro", "Multi-profile active ID mismatch");
+  assert(resolvedPro.model === "gemini-2.5-pro", "Multi-profile model selection mismatch");
+  assert(resolvedPro.apiKey === "AIzaProKey67890", "Multi-profile API key selection mismatch");
+  console.log("Multi-profile AI configuration & masking checks passed!");
 
   console.log("\n ALL AUTOMATED VERIFICATIONS PASSED SUCCESSFULLY!");
 }

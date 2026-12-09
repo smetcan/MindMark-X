@@ -1,3 +1,35 @@
+## 2026-12-09 13:33 — Çoklu Yapay Zeka Sağlayıcısı, Model ve API Key Profil Yönetimi Eklendi
+
+- **Type:** `Feature`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Yapay Zeka Profil Yönetimi (lib/ai, /api/settings, /settings)`
+
+### Summary
+Ayarlar sayfasına birden fazla `(sağlayıcı, model, API key)` profili ekleyip listeleyebilme, maskelenmiş anahtarları satır bazında göster/gizle yapabilme ve tek tıkla aktif profili seçebilme desteği eklendi. Daha önce eski tekli anahtar formatıyla kaydedilmiş ayarlar otomatik olarak profil listesine taşınır ve AI analiz motoru seçili aktif profilin model ile anahtarını doğrudan kullanır.
+
+### Changes
+- `lib/ai/profiles.ts`:
+  - `AI_PROVIDERS` meta verileri, `maskApiKey`, eski ayar formatından otomatik göç yapan `parseProfilesFromConfig` ve aktif profili çözen `resolveActiveAiConfig` yardımcıları eklendi.
+- `lib/ai/pipeline.ts`:
+  - Sabit sağlayıcı bazlı model/anahtar okuma mantığı `resolveActiveAiConfig` ile değiştirilerek aynı sağlayıcı altında farklı modellerle tanımlı profillerin birebir kullanılması sağlandı.
+- `app/api/settings/route.ts`:
+  - `GET` yanıtına `profiles` ve `activeProfileId` eklendi; `PATCH` ucu üzerinden profil ekleme (`add`), aktifleştirme (`activate`) ve silme (`delete`) işlemleri ile geriye dönük uyumlu anahtar senkronizasyonu eklendi.
+- `app/settings/page.tsx`:
+  - Üstte kayıtlı sağlayıcı profilleri listesi (maskeli/açık anahtar görünümü, `✓ Aktif` rozeti, `Aktif Yap` ve silme butonları), altta ise tek `Sağlayıcı / Model / API Key / + Ekle` formu ile anlık kaydedilen `Görsel Analizi & OCR` anahtarı oluşturuldu.
+- `test/verify.ts`:
+  - Anahtar maskeleme, eski ayarların otomatik göçü ve çoklu profil çözümleme testleri eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Contabo VPS güncellemesi (`git pull origin main && npm ci && npm run build && systemctl restart mindmark.service`) kullanıcı onayı sonrasında uygulanacaktır.
+
 ## 2026-12-09 13:03 — Ayarlar Ekranı Tekil Yapay Zeka Sağlayıcısı Formuna Sadeleştirildi
 
 - **Type:** `Refactor`
