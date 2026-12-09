@@ -1,3 +1,31 @@
+## 2026-12-09 14:37 — Bookmarklet Sürükle-Bırak Boyut Sınırı ve Bağlantı Kararlılığı Düzeltildi
+
+- **Type:** `Fix`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Bookmarklet Üreticisi (lib/import/bookmarklet.ts), İçe Aktarma Sayfası (app/import/page.tsx), Testler`
+
+### Summary
+`27d2b98` sonrasında tam metin yakalama yardımcılarıyla `22.794` bayta çıkan `javascript:` bookmarklet URI boyutunun tarayıcı yer imleri çubuğuna sürükle-bırak sınırını aşması ve `/import` sayfasındaki butonun `href="#"` / `active:scale-95` davranışının sürüklemeyi bozması giderildi. Tüm tam metin yakalama yetenekleri korunarak bookmarklet boyutu 20 referans ID ve 64 karakterlik token ile `12.820` bayta indirildi ve sürüklenebilir bağlantı kararlı hale getirildi.
+
+### Changes
+- `lib/import/bookmarklet.ts`:
+  - Başlangıç referans ID sınırı 50'den 20'ye çekildi (`localStorage` önbelleği 1.000 ID saklamaya devam eder), panel CSS kuralları `<style>` bloğuna taşındı ve GraphQL/Fiber/DOM tam metin yardımcıları ortak `walk` gezgini ile sıkıştırılarak bookmarklet çıktısı `12.820` bayta indirildi.
+- `app/import/page.tsx`:
+  - `"🔖 X Bookmarks Aktar"` bağlantısından `href="#"` ve `mousedown` anında öğeyi kaydıran `transition-transform active:scale-95` kaldırıldı; `href` özniteliği doğrudan `ref` geri çağrısı ile atanarak `draggable={true}` ve ikon için `pointer-events-none` eklendi.
+- `test/verify.ts`:
+  - Gerçekçi 20 ID + 64 karakterlik token içeren bookmarklet çıktısının `13.000` baytın altında kaldığını ve `new Function` ile hatasız derlendiğini doğrulayan boyut regresyon testi eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS` (20 ID bookmarklet uzunluğu: `12.820` bayt)
+- `npm run build` — `PASS`
+
+### Notes
+Değişiklikler yalnızca yerel çalışma alanında doğrulandı; Git push ve Contabo VPS güncellemesi kullanıcı onayı sonrasında yapılacaktır.
+
 ## 2026-12-09 14:11 — Uzun Gönderilerin Kesilmesini Önleyen Tam Metin Yakalama ve Kart Genişletme Eklendi
 
 - **Type:** `Fix`

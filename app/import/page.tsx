@@ -566,16 +566,18 @@ export default function ImportPage() {
               </div>
 
               <a
-                ref={bookmarkletRef}
-                href="#"
-                draggable
+                ref={(el) => {
+                  bookmarkletRef.current = el;
+                  if (el) el.setAttribute("href", bookmarkletHref);
+                }}
+                draggable={true}
                 onClick={(e) => {
                   e.preventDefault();
                   alert("Bu butona doğrudan tıklamak yerine, tarayıcınızın Yer İmleri (Favoriler) çubuğuna sürükleyip bırakın veya yanındaki 'Kodu Kopyala' seçeneğini kullanın!");
                 }}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/20 cursor-grab active:cursor-grabbing select-none transition-transform active:scale-95"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/20 cursor-grab active:cursor-grabbing select-none transition-colors"
               >
-                <Bookmark size={16} /> 🔖 X Bookmarks Aktar
+                <Bookmark size={16} className="pointer-events-none" /> 🔖 X Bookmarks Aktar
               </a>
 
               <p className="text-[11px] text-zinc-500">

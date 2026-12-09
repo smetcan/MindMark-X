@@ -208,6 +208,18 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   assert(jsBody.includes("MINDMARK_IMPORT_DATA"), "Minified bookmarklet missing bridge data event");
   assert(jsBody.includes("MINDMARK_IMPORT_RESULT"), "Minified bookmarklet missing bridge result event");
   assert(jsBody.includes("/import?bridge=1"), "Minified bookmarklet missing bridge URL");
+
+  const realisticIds = Array.from({ length: 20 }, (_, i) => String(1900000000000000000 + i));
+  const realisticHref = getBookmarkletHref(realisticIds, {
+    apiOrigin: "https://mindmark.yapaykit.com",
+    importToken: "t".repeat(64),
+  });
+  console.log("Realistic 20-ID bookmarklet length:", realisticHref.length);
+  assert(
+    realisticHref.length < 13000,
+    `Bookmarklet href exceeded 13000 bytes (${realisticHref.length}); browser drag-and-drop may fail`
+  );
+  new Function(realisticHref.slice("javascript:".length));
   console.log("CORS allowlist & Bookmarklet syntax/token/bridge checks passed!");
 
   console.log("\n=== 5. Testing Multi-Profile AI Configuration ===");
