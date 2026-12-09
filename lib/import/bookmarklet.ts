@@ -33,6 +33,7 @@ export function buildBookmarkletScript(
 
   const captured = new Map();
   const knownIds = new Set(${idsJson});
+  const isXHost = /(^|\\.)(x|twitter)\\.com$/i.test(location.hostname);
   let scrolling = false;
   let scrollInterval = null;
   let smartStopTriggered = false;
@@ -305,7 +306,7 @@ export function buildBookmarkletScript(
     }
   };
 
-  // Send directly to MindMark X API using configured origin + Bearer token
+  // Send to MindMark X (uses window.open + postMessage bridge on x.com to bypass CSP connect-src)
   sendBtn.onclick = async () => {
     captureVisible();
     if (captured.size === 0) {
@@ -314,6 +315,72 @@ export function buildBookmarkletScript(
     }
 
     const data = Array.from(captured.values());
+
+    if (isXHost) {
+      const popup = window.open(
+        apiOrigin + "/import?bridge=1",
+        "mindmark_import_bridge",
+        "width=540,height=440"
+      );
+      if (!popup) {
+        statusEl.innerHTML = "<span style='color: #fbbf24; font-weight: 700;'>⚠️ Açılır pencere (pop-up) engellendi.</span><br/>Tarayıcıda x.com için pop-up izni verin veya '📋 Panoya Kopyala' kullanın.";
+        return;
+      }
+
+      sendBtn.disabled = true;
+      sendBtn.innerText = "⏳ Aktarılıyor...";
+      statusEl.innerHTML = "🔗 MindMark penceresi açıldı, bağlantı kuruluyor...";
+
+      let sent = false;
+      let finished = false;
+      let closeWatcher = null;
+      let timeoutId = null;
+
+      const cleanupBridge = () => {
+        window.removeEventListener("message", onBridgeMessage);
+        if (closeWatcher) clearInterval(closeWatcher);
+        if (timeoutId) clearTimeout(timeoutId);
+        sendBtn.disabled = false;
+        sendBtn.innerText = "🚀 MindMark'a Gönder";
+      };
+
+      const onBridgeMessage = (ev) => {
+        if (ev.origin !== apiOrigin) return;
+        const msg = ev.data || {};
+        if (msg.type === "MINDMARK_BRIDGE_READY" && !sent) {
+          sent = true;
+          statusEl.innerHTML = "🚀 <b>" + data.length + " yer imi</b> MindMark'a aktarılıyor...";
+          popup.postMessage({ type: "MINDMARK_IMPORT_DATA", tweets: data, importToken }, apiOrigin);
+        } else if (msg.type === "MINDMARK_IMPORT_RESULT") {
+          finished = true;
+          cleanupBridge();
+          if (msg.ok) {
+            syncCache();
+            const importedCount = typeof msg.imported === "number" ? msg.imported : data.length;
+            const skippedCount = typeof msg.skipped === "number" ? msg.skipped : 0;
+            statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + skippedCount + " mükerrer atlandı) → " + apiOrigin;
+          } else {
+            statusEl.innerHTML = "<span style='color: #f87171; font-weight: 700;'>❌ Aktarım hatası:</span> " + (msg.error || "Bilinmeyen hata");
+          }
+        }
+      };
+
+      window.addEventListener("message", onBridgeMessage);
+      closeWatcher = setInterval(() => {
+        if (popup.closed && !finished) {
+          cleanupBridge();
+          statusEl.innerHTML = "ℹ️ MindMark penceresi tamamlanmadan kapatıldı. Tekrar deneyebilir veya '📋 Panoya Kopyala' kullanabilirsiniz.";
+        }
+      }, 500);
+      timeoutId = setTimeout(() => {
+        if (!finished) {
+          cleanupBridge();
+          statusEl.innerHTML = "⚠️ MindMark köprüsü zaman aşımına uğradı. YapayKit oturumunuzun açık olduğundan emin olup tekrar deneyin veya '📋 Panoya Kopyala' kullanın.";
+        }
+      }, 60000);
+      return;
+    }
+
     sendBtn.disabled = true;
     sendBtn.innerText = "⏳ Gönderiliyor...";
 
@@ -386,23 +453,25 @@ export function buildBookmarkletScript(
     }
   };
 
-  // Non-blocking background sync of known IDs (never overwrites statusEl on CSP/network error)
-  (async () => {
-    try {
-      const res = await fetch(apiUrl, {
-        method: "GET",
-        headers: getAuthHeaders(false)
-      });
-      if (!res.ok) return;
-      const syncData = await res.json().catch(() => null);
-      if (syncData && Array.isArray(syncData.recentIds)) {
-        syncData.recentIds.forEach(id => knownIds.add(String(id)));
-        if (refInfo && knownIds.size > 0) {
-          refInfo.innerText = "Durdurma hafızası: " + knownIds.size + " eski tweet kayıtlı";
+  // Non-blocking background sync of known IDs (skip on x.com where CSP connect-src blocks third-party fetch)
+  if (!isXHost) {
+    (async () => {
+      try {
+        const res = await fetch(apiUrl, {
+          method: "GET",
+          headers: getAuthHeaders(false)
+        });
+        if (!res.ok) return;
+        const syncData = await res.json().catch(() => null);
+        if (syncData && Array.isArray(syncData.recentIds)) {
+          syncData.recentIds.forEach(id => knownIds.add(String(id)));
+          if (refInfo && knownIds.size > 0) {
+            refInfo.innerText = "Durdurma hafızası: " + knownIds.size + " eski tweet kayıtlı";
+          }
         }
-      }
-    } catch (e) {}
-  })();
+      } catch (e) {}
+    })();
+  }
 
   // Run initial scan on visible viewport
   captureVisible();

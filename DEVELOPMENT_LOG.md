@@ -1,3 +1,32 @@
+## 2026-12-09 12:30 — X.com CSP Engelini Aşan Bookmarklet postMessage Köprüsü Eklendi
+
+- **Type:** `Fix`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Bookmarklet & İçe Aktarma Köprüsü (/import?bridge=1)`
+
+### Summary
+`x.com` sayfasının katı `Content-Security-Policy` (`connect-src`) kuralı tarayıcı içinden doğrudan `https://mindmark.yapaykit.com/api/import` adresine `fetch` atılmasını engellediği için `window.open` + `window.postMessage` köprüsü eklendi. `x.com` tarafından gönderilen `Cross-Origin-Opener-Policy: same-origin-allow-popups` başlığı sayesinde bookmarklet açılır pencere olarak `/import?bridge=1` sayfasını açıp tweet verisini doğrudan güvenli köprü üzerinden aktarır.
+
+### Changes
+- `lib/import/bookmarklet.ts`:
+  - `isXHost` (`x.com` / `twitter.com`) algılandığında `🚀 MindMark'a Gönder` butonu senkron olarak `apiOrigin + "/import?bridge=1"` penceresini açar, `MINDMARK_BRIDGE_READY` sinyali geldiğinde `MINDMARK_IMPORT_DATA` payload'ını gönderir ve `MINDMARK_IMPORT_RESULT` ile sonucu arayüzde gösterir.
+  - X.com üzerinde gereksiz `connect-src` konsol hatası üretmemesi için başlangıç arka plan `GET` senkronizasyonu `x.com`/`twitter.com` dışında çalışacak şekilde sınırlandı.
+- `app/import/page.tsx`:
+  - `/import?bridge=1` açıldığında `window.opener` ile `MINDMARK_BRIDGE_READY` el sıkışmasını başlatan, yalnızca `https://x.com` ve `https://twitter.com` origin'lerinden gelen `MINDMARK_IMPORT_DATA` mesajlarını kabul edip aynı origin `POST /api/import` ucuna kaydeden ve sonucu `MINDMARK_IMPORT_RESULT` ile geri ileten `postMessage` alıcısı ile durum bildirim bandı eklendi.
+- `test/verify.ts`:
+  - Köprü mesaj tipleri (`MINDMARK_BRIDGE_READY`, `MINDMARK_IMPORT_DATA`, `MINDMARK_IMPORT_RESULT`, `/import?bridge=1`) ve minified bookmarklet `new Function` sözdizimi doğrulaması eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Contabo VPS güncellemesi (`git pull && npm run build && systemctl restart mindmark.service`) kullanıcı onayı sonrasında uygulanacaktır.
+
 ## 2026-12-09 12:18 — Contabo VPS Canlı Kurulumu ve YapayKit SSO Entegrasyonu Tamamlandı
 
 - **Type:** `Deployment`

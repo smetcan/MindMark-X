@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, FileJson, CheckCircle2, Bookmark, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Upload, FileJson, CheckCircle2, Bookmark, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste, Eye, EyeOff, KeyRound, AlertTriangle, Loader2 } from "lucide-react";
 import { buildBookmarkletScript, getBookmarkletHref, DEFAULT_PRODUCTION_ORIGIN } from "@/lib/import/bookmarklet";
 import Link from "next/link";
 
@@ -17,6 +17,9 @@ export default function ImportPage() {
   const [importToken, setImportToken] = useState<string>("");
   const [hasServerToken, setHasServerToken] = useState<boolean>(false);
   const [showToken, setShowToken] = useState<boolean>(false);
+  const [bridgeStatus, setBridgeStatus] = useState<"idle" | "waiting" | "importing" | "done" | "error">("idle");
+  const [bridgeMessage, setBridgeMessage] = useState<string>("");
+  const [isBridgePopup, setIsBridgePopup] = useState<boolean>(false);
 
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
 
@@ -53,6 +56,106 @@ export default function ImportPage() {
   useEffect(() => {
     fetchRecentIds();
     fetchBookmarkletConfig();
+  }, []);
+
+  useEffect(() => {
+    const ALLOWED_BRIDGE_ORIGINS = new Set(["https://x.com", "https://twitter.com"]);
+    const isBridge = new URLSearchParams(window.location.search).get("bridge") === "1";
+    setIsBridgePopup(isBridge);
+
+    let receivedPayload = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const handleBridgeMessage = async (event: MessageEvent) => {
+      if (!ALLOWED_BRIDGE_ORIGINS.has(event.origin)) return;
+      const payload = event.data;
+      if (!payload || payload.type !== "MINDMARK_IMPORT_DATA" || !Array.isArray(payload.tweets)) {
+        return;
+      }
+      if (receivedPayload) return;
+      receivedPayload = true;
+
+      setBridgeStatus("importing");
+      setBridgeMessage(`${payload.tweets.length} yer imi sunucuya kaydediliyor...`);
+
+      const replyToOpener = (result: Record<string, unknown>) => {
+        try {
+          const targetWindow = event.source as Window | null;
+          targetWindow?.postMessage(result, event.origin);
+        } catch {}
+      };
+
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (typeof payload.importToken === "string" && payload.importToken.trim()) {
+          headers["Authorization"] = `Bearer ${payload.importToken.trim()}`;
+        }
+
+        const res = await fetch("/api/import?autoStart=false", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload.tweets),
+        });
+        const resJson = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          const errMsg = resJson?.error || `HTTP ${res.status}`;
+          setBridgeStatus("error");
+          setBridgeMessage(errMsg);
+          replyToOpener({ type: "MINDMARK_IMPORT_RESULT", ok: false, error: errMsg });
+          return;
+        }
+
+        setUploadResult(resJson);
+        fetchRecentIds();
+        setBridgeStatus("done");
+        setBridgeMessage(
+          `${resJson.imported} yeni yer imi aktarıldı (${resJson.skipped} mükerrer atlandı).`
+        );
+        replyToOpener({
+          type: "MINDMARK_IMPORT_RESULT",
+          ok: true,
+          imported: resJson.imported,
+          skipped: resJson.skipped,
+          total: resJson.total,
+        });
+
+        if (isBridge) {
+          closeTimer = setTimeout(() => {
+            window.close();
+          }, 2000);
+        }
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "Aktarım başarısız oldu.";
+        setBridgeStatus("error");
+        setBridgeMessage(errMsg);
+        replyToOpener({ type: "MINDMARK_IMPORT_RESULT", ok: false, error: errMsg });
+      }
+    };
+
+    window.addEventListener("message", handleBridgeMessage);
+
+    if (isBridge && window.opener) {
+      setBridgeStatus("waiting");
+      setBridgeMessage("X.com bookmarklet bağlantısı bekleniyor...");
+      try {
+        window.opener.postMessage({ type: "MINDMARK_BRIDGE_READY" }, "*");
+      } catch {}
+      retryTimer = setTimeout(() => {
+        if (!receivedPayload && window.opener) {
+          try {
+            window.opener.postMessage({ type: "MINDMARK_BRIDGE_READY" }, "*");
+          } catch {}
+        }
+      }, 400);
+    }
+
+    return () => {
+      window.removeEventListener("message", handleBridgeMessage);
+      if (retryTimer) clearTimeout(retryTimer);
+      if (closeTimer) clearTimeout(closeTimer);
+    };
   }, []);
 
   const bookmarkletHref = getBookmarkletHref(recentIds, { apiOrigin, importToken });
@@ -167,6 +270,59 @@ export default function ImportPage() {
           X (Twitter) yer imlerinizi dosya yükleyerek, panodan yapıştırarak veya tarayıcı bookmarklet ile uygulamaya aktarın.
         </p>
       </div>
+
+      {/* postMessage Bridge Status Banner */}
+      {bridgeStatus !== "idle" && (
+        <div
+          className={`mb-6 p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
+            bridgeStatus === "done"
+              ? "bg-emerald-950/30 border-emerald-800/60 text-emerald-200"
+              : bridgeStatus === "error"
+              ? "bg-red-950/30 border-red-800/60 text-red-200"
+              : "bg-indigo-950/30 border-indigo-800/60 text-indigo-200"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            {bridgeStatus === "done" ? (
+              <CheckCircle2 size={20} className="text-emerald-400 shrink-0" />
+            ) : bridgeStatus === "error" ? (
+              <AlertTriangle size={20} className="text-red-400 shrink-0" />
+            ) : (
+              <Loader2 size={20} className="text-indigo-400 animate-spin shrink-0" />
+            )}
+            <div>
+              <p className="text-sm font-semibold">
+                {bridgeStatus === "done"
+                  ? "X.com Köprü Aktarımı Tamamlandı"
+                  : bridgeStatus === "error"
+                  ? "X.com Köprü Aktarım Hatası"
+                  : "X.com Doğrudan Aktarım Köprüsü"}
+              </p>
+              <p className="text-xs opacity-85 mt-0.5">{bridgeMessage}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {bridgeStatus === "done" && (
+              <Link
+                href="/pipeline"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-colors"
+              >
+                Şimdi Analiz Et <ArrowRight size={13} />
+              </Link>
+            )}
+            {isBridgePopup && (
+              <button
+                type="button"
+                onClick={() => window.close()}
+                className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-lg text-xs font-medium transition-colors"
+              >
+                Pencereyi Kapat
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-zinc-800 gap-6 mb-8">

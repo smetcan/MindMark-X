@@ -124,6 +124,10 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   });
   assert(rawScript.includes('"https://mindmark.yapaykit.com"'), "Normalized apiOrigin missing in raw script");
   assert(rawScript.includes('"Bearer " + importToken'), "Bearer token header missing in raw script");
+  assert(rawScript.includes("MINDMARK_BRIDGE_READY"), "Bridge READY event missing in raw script");
+  assert(rawScript.includes("MINDMARK_IMPORT_DATA"), "Bridge DATA event missing in raw script");
+  assert(rawScript.includes("MINDMARK_IMPORT_RESULT"), "Bridge RESULT event missing in raw script");
+  assert(rawScript.includes("/import?bridge=1"), "Bridge URL missing in raw script");
 
   const href = getBookmarkletHref(["12345"], {
     apiOrigin: "https://mindmark.yapaykit.com/",
@@ -134,7 +138,11 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   new Function(jsBody);
   assert(jsBody.includes("https://mindmark.yapaykit.com"), "Minified bookmarklet missing origin");
   assert(jsBody.includes("test-token-abc"), "Minified bookmarklet missing token");
-  console.log("CORS allowlist & Bookmarklet syntax/token checks passed!");
+  assert(jsBody.includes("MINDMARK_BRIDGE_READY"), "Minified bookmarklet missing bridge ready event");
+  assert(jsBody.includes("MINDMARK_IMPORT_DATA"), "Minified bookmarklet missing bridge data event");
+  assert(jsBody.includes("MINDMARK_IMPORT_RESULT"), "Minified bookmarklet missing bridge result event");
+  assert(jsBody.includes("/import?bridge=1"), "Minified bookmarklet missing bridge URL");
+  console.log("CORS allowlist & Bookmarklet syntax/token/bridge checks passed!");
 
   console.log("\n ALL AUTOMATED VERIFICATIONS PASSED SUCCESSFULLY!");
 }
