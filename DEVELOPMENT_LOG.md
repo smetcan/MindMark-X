@@ -1,3 +1,40 @@
+## 2026-12-09 12:10 — YapayKit SSO & Toolbox Faz 4: CORS, Bookmarklet Bearer Token ve Dönüş Linki Eklendi
+
+- **Type:** `Feature`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `YapayKit SSO Entegrasyonu, Import API & Bookmarklet, Navigasyon`
+
+### Summary
+YapayKit Native SSO & Toolbox Ortak Teknik Sözleşmesi (v1.0) Faz 4 gereksinimleri doğrultusunda `/api/import` uç noktası yalnızca izinli origin'lere (`x.com`, `twitter.com`, `mindmark.yapaykit.com`) ve `Authorization` başlığına izin verecek şekilde güncellendi; bookmarklet üreticisine prodüksiyon origin ve `Bearer` token desteği eklendi, sol menüye `← YapayKit` dönüş bağlantısı yerleştirildi ve VPS barındırması için `DB_PATH` desteği eklendi.
+
+### Changes
+- `lib/import/cors.ts` ve `app/api/import/route.ts`:
+  - `Access-Control-Allow-Origin: *` kaldırılarak `https://x.com`, `https://twitter.com` ve `https://mindmark.yapaykit.com` için dinamik allowlist CORS ve `Vary: Origin` eklendi.
+  - `Access-Control-Allow-Headers` içine `Authorization` eklendi; izinli olmayan origin'lerden gelen `OPTIONS` preflight istekleri `403` ile reddedildi.
+- `app/api/bookmarklet-config/route.ts`:
+  - Prodüksiyonda yalnızca SSO Gate tarafından doğrulanmış (`X-YapayKit-Auth: verified`) isteklerde `MINDMARK_IMPORT_TOKEN` ve `MINDMARK_PUBLIC_ORIGIN` bilgisini `Cache-Control: no-store` ile dönen `/api/bookmarklet-config` rotası eklendi.
+- `lib/import/bookmarklet.ts` ve `app/import/page.tsx`:
+  - `buildBookmarkletScript` ve `getBookmarkletHref` fonksiyonlarına `apiOrigin` (varsayılan `https://mindmark.yapaykit.com`) ve `importToken` (`Authorization: Bearer <token>`) desteği ile doğrudan `🚀 MindMark'a Gönder` butonu eklendi.
+  - `minifyJs` yorum temizleme düzenli ifadesi `https://` URL'lerini ve önceki karakterleri bozmayacak şekilde düzeltildi.
+  - `/import` arayüzüne Prodüksiyon Origin & Bearer Token yapılandırma kartı eklendi.
+- `components/sidebar.tsx`:
+  - Sol menünün en üstüne `https://www.yapaykit.com` adresine yönlenen `← YapayKit` dönüş bağlantısı eklendi ve altbilgi ortam etiketi dinamik hale getirildi.
+- `lib/db/index.ts` ve `drizzle.config.ts`:
+  - VPS kurulumunda `/opt/mindmark/data/sqlite.db` kullanılabilmesi için `DB_PATH` ortam değişkeni desteği ve otomatik üst dizin oluşturma eklendi.
+- `test/verify.ts` ve `PROJECT_RULES.md`:
+  - CORS allowlist, `Authorization` başlığı ve minified bookmarklet sözdizimi/token doğrulama testleri eklendi; `PROJECT_RULES.md` güncellendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Contabo VPS kurulumu (`/opt/mindmark`, `mindmark.service`, `/opt/yapaykit-sso/.env`, `yapaykit-sso-gate` restart ve `Caddyfile`) kullanıcı onayı alınmadan başlatılmadı.
+
 ## 2026-09-13 23:48 — Bookmarklet Ön Bellek ve CSP Yarış Durumu Düzeltildi, Pano Aktarımı Eklendi
 
 - **Type:** `Bugfix`

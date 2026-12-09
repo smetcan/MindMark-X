@@ -1,12 +1,35 @@
-// Helper to build bookmarklet script with optional embedded recent tweet IDs
-export function buildBookmarkletScript(initialIds: string[] = []): string {
+export const DEFAULT_PRODUCTION_ORIGIN = "https://mindmark.yapaykit.com";
+
+export interface BookmarkletOptions {
+  apiOrigin?: string;
+  importToken?: string;
+}
+
+// Helper to build bookmarklet script with optional embedded recent tweet IDs, production origin, and Bearer token
+export function buildBookmarkletScript(
+  initialIds: string[] = [],
+  options: BookmarkletOptions = {}
+): string {
   const idsJson = JSON.stringify(initialIds.slice(0, 50));
+  const apiOrigin = (options.apiOrigin || DEFAULT_PRODUCTION_ORIGIN).trim().replace(/\/+$/, "");
+  const importToken = (options.importToken || "").trim();
+
   return `(() => {
   if (window.__X_BM_LOADED) {
     alert("X Bookmark yakalayıcı zaten aktif!");
     return;
   }
   window.__X_BM_LOADED = true;
+
+  const apiOrigin = ${JSON.stringify(apiOrigin)};
+  const importToken = ${JSON.stringify(importToken)};
+  const apiUrl = apiOrigin + "/api/import";
+  const getAuthHeaders = (includeJson) => {
+    const headers = {};
+    if (includeJson) headers["Content-Type"] = "application/json";
+    if (importToken) headers["Authorization"] = "Bearer " + importToken;
+    return headers;
+  };
 
   const captured = new Map();
   const knownIds = new Set(${idsJson});
@@ -67,6 +90,9 @@ export function buildBookmarkletScript(initialIds: string[] = []): string {
       <button id="x-bm-scroll-btn" style="padding: 9px 12px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px;">
         ▶ Otomatik Kaydır
       </button>
+      <button id="x-bm-send-btn" style="padding: 9px 12px; background: #4f46e5; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px;">
+        🚀 MindMark'a Gönder
+      </button>
       <div style="display: flex; gap: 8px;">
         <button id="x-bm-dl-btn" style="flex: 1; padding: 8px 10px; background: #059669; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px;">
           📥 JSON İndir
@@ -93,6 +119,7 @@ export function buildBookmarkletScript(initialIds: string[] = []): string {
   const refInfo = panel.querySelector("#x-bm-ref-info");
   const smartStopCheckbox = panel.querySelector("#x-bm-smart-stop");
   const scrollBtn = panel.querySelector("#x-bm-scroll-btn");
+  const sendBtn = panel.querySelector("#x-bm-send-btn");
   const dlBtn = panel.querySelector("#x-bm-dl-btn");
   const copyBtn = panel.querySelector("#x-bm-copy-btn");
   const clearCacheBtn = panel.querySelector("#x-bm-clear-cache-btn");
@@ -186,7 +213,7 @@ export function buildBookmarkletScript(initialIds: string[] = []): string {
             smartStopTriggered = true;
             stopScrolling();
             if (captured.size > 0) {
-              statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>🎯 " + captured.size + " YENİ tweet yakalandı!</span><br/>Daha önce aktarılmış eski tweete ulaşıldı ve duruldu. İndirebilir veya panoya kopyalayabilirsiniz.";
+              statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>🎯 " + captured.size + " YENİ tweet yakalandı!</span><br/>Daha önce aktarılmış eski tweete ulaşıldı ve duruldu. Doğrudan gönderebilir, indirebilir veya panoya kopyalayabilirsiniz.";
             } else {
               statusEl.innerHTML = "<span style='color: #60a5fa; font-weight: 700;'>ℹ️ Yeni tweet yok.</span><br/>Görünen ilk tweet zaten daha önce aktarılmış. Tümü için 'Eski tweette dur' işaretini kaldırın.";
             }
@@ -278,6 +305,45 @@ export function buildBookmarkletScript(initialIds: string[] = []): string {
     }
   };
 
+  // Send directly to MindMark X API using configured origin + Bearer token
+  sendBtn.onclick = async () => {
+    captureVisible();
+    if (captured.size === 0) {
+      alert("Henüz yeni yer imi toplanmadı! Lütfen sayfayı aşağı kaydırın veya ▶ Otomatik Kaydır butonuna basın.");
+      return;
+    }
+
+    const data = Array.from(captured.values());
+    sendBtn.disabled = true;
+    sendBtn.innerText = "⏳ Gönderiliyor...";
+
+    try {
+      const res = await fetch(apiUrl + "?autoStart=false", {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        body: JSON.stringify(data)
+      });
+      const resData = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        syncCache();
+        const importedCount = typeof resData.imported === "number" ? resData.imported : data.length;
+        const skippedCount = typeof resData.skipped === "number" ? resData.skipped : 0;
+        statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + skippedCount + " mükerrer atlandı) → " + apiOrigin;
+      } else if (res.status === 401 || res.status === 403) {
+        statusEl.innerHTML = "<span style='color: #f87171; font-weight: 700;'>🔒 Yetkilendirme hatası (" + res.status + ")</span><br/>MindMark /import sayfasından geçerli Bearer token ile bookmarklet'i yenileyin.";
+      } else {
+        const errMsg = resData && resData.error ? resData.error : ("HTTP " + res.status);
+        statusEl.innerHTML = "<span style='color: #f87171; font-weight: 700;'>❌ Gönderim başarısız:</span> " + errMsg;
+      }
+    } catch (err) {
+      statusEl.innerHTML = "<span style='color: #fbbf24; font-weight: 700;'>⚠️ Doğrudan gönderim engellendi (CSP/Ağ).</span><br/>Yedek olarak '📋 Panoya Kopyala' veya '📥 JSON İndir' kullanabilirsiniz.";
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.innerText = "🚀 MindMark'a Gönder";
+    }
+  };
+
   // Download JSON directly to computer
   dlBtn.onclick = () => {
     captureVisible();
@@ -320,6 +386,24 @@ export function buildBookmarkletScript(initialIds: string[] = []): string {
     }
   };
 
+  // Non-blocking background sync of known IDs (never overwrites statusEl on CSP/network error)
+  (async () => {
+    try {
+      const res = await fetch(apiUrl, {
+        method: "GET",
+        headers: getAuthHeaders(false)
+      });
+      if (!res.ok) return;
+      const syncData = await res.json().catch(() => null);
+      if (syncData && Array.isArray(syncData.recentIds)) {
+        syncData.recentIds.forEach(id => knownIds.add(String(id)));
+        if (refInfo && knownIds.size > 0) {
+          refInfo.innerText = "Durdurma hafızası: " + knownIds.size + " eski tweet kayıtlı";
+        }
+      }
+    } catch (e) {}
+  })();
+
   // Run initial scan on visible viewport
   captureVisible();
   if (!smartStopTriggered && captured.size === 0) {
@@ -333,7 +417,7 @@ export const BOOKMARKLET_RAW_SCRIPT = buildBookmarkletScript();
 // Build minified bookmarklet representation dynamically from RAW script
 function minifyJs(src: string): string {
   return src
-    .replace(/\/\*[\s\S]*?\*\/|([^:]|^)\/\/.*$/gm, "") // remove comments
+    .replace(/\/\*[\s\S]*?\*\/|([^:\\]|^)\/\/.*$/gm, "$1") // remove comments without breaking https:// URLs
     .replace(/\s+/g, " ") // collapse whitespace
     .replace(/\s*([=+\-*/%&|!<>?:;,{}()[\]])\s*/g, "$1") // remove spaces around operators
     .trim();
@@ -341,9 +425,12 @@ function minifyJs(src: string): string {
 
 export const BOOKMARKLET_MINIFIED = minifyJs(BOOKMARKLET_RAW_SCRIPT);
 
-export function getBookmarkletHref(initialIds: string[] = []): string {
-  if (initialIds.length > 0) {
-    return `javascript:${minifyJs(buildBookmarkletScript(initialIds))}`;
+export function getBookmarkletHref(
+  initialIds: string[] = [],
+  options: BookmarkletOptions = {}
+): string {
+  if (initialIds.length > 0 || options.apiOrigin || options.importToken) {
+    return `javascript:${minifyJs(buildBookmarkletScript(initialIds, options))}`;
   }
   return `javascript:${BOOKMARKLET_MINIFIED}`;
 }

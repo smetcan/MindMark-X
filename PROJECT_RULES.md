@@ -63,9 +63,10 @@ Record only evidence-backed facts or explicit decisions.
 MindMark X
 ├── app/                     # Next.js App Router (UI pages & API handlers)
 │   ├── api/                 # Next.js Server Route Handlers
+│   │   ├── bookmarklet-config/ # GET (SSO-gated public origin & MINDMARK_IMPORT_TOKEN config)
 │   │   ├── bookmarks/       # GET (list/filter), DELETE (item or purge)
 │   │   ├── export/obsidian/ # POST (sync bookmarks to Obsidian Vault), GET (path)
-│   │   ├── import/          # POST (parse & insert), GET (recent IDs for smart sync), OPTIONS (CORS)
+│   │   ├── import/          # POST (parse & insert), GET (recent IDs for smart sync), OPTIONS (allowlist CORS)
 │   │   ├── pipeline/        # GET (status), POST (start), DELETE (stop)
 │   │   └── settings/        # GET (config/stats), POST (save), PUT (categories)
 │   ├── import/              # Bookmark ingestion UI (File, Bookmarklet, Console)
@@ -96,7 +97,8 @@ MindMark X
 │   ├── export/              # Knowledge export services
 │   │   └── obsidian.ts      # Obsidian Vault sync service and Markdown builder
 │   └── import/              # X bookmark ingestion and parsing
-│       ├── bookmarklet.ts   # In-browser DOM bookmarklet script
+│       ├── bookmarklet.ts   # In-browser DOM bookmarklet script (prod origin + Bearer token)
+│       ├── cors.ts          # Allowlisted CORS header builder for /api/import
 │       └── parser.ts        # Archive & API schema normalizer with deduplication
 ├── scripts/                 # CLI utilities
 │   ├── export-hermes-dataset.ts # Hermes AI training dataset extractor
@@ -193,7 +195,7 @@ Do not change an established design system without the approval required by `UNI
 
 - **API Style:** REST JSON endpoints via Next.js Route Handlers (`app/api/*`)
 - **Client:** Native browser `fetch`
-- **Base URL Configuration:** Relative routes (`/api/...`) within Next.js; absolute `http://localhost:3000/api/import` used by bookmarklet script.
+- **Base URL Configuration:** Relative routes (`/api/...`) within Next.js; configurable `apiOrigin` (default `https://mindmark.yapaykit.com`) and optional `Authorization: Bearer <token>` used by the bookmarklet script.
 - **Serialization:** Standard JSON (`Content-Type: application/json`)
 - **Retry / Timeout:** 3 parallel workers with error catch and failure recording per bookmark in `lib/ai/pipeline.ts`.
 - **Error Mapping:** JSON `{ error: string }` with HTTP status codes (400 for bad payloads, 500 for server exceptions).
@@ -220,7 +222,7 @@ Never record credentials or secrets here.
 
 ## 10. Environment / Secrets
 
-- **Environment Files:** None committed; environment variables optionally read from environment (`GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`).
+- **Environment Files:** None committed; environment variables optionally read from environment (`GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `DB_PATH`, `MINDMARK_PUBLIC_ORIGIN`, `MINDMARK_IMPORT_TOKEN`).
 - **Secret Provider:** Local SQLite `settings` table (`sqlite.db` key-value store edited via `/settings` UI).
 - **Local Setup:** Enter API keys in the `/settings` web UI; saved locally in SQLite.
 - **Production Secret Handling:** Never commit secrets, API keys, or database credentials.
@@ -255,7 +257,8 @@ May add project requirements; may not weaken universal branch/merge rules.
 | Import Page | `app/import/page.tsx` | File upload dropzone, bookmarklet instructions, console script |
 | Settings Page | `app/settings/page.tsx` | AI credentials and category schema management |
 | Bookmarks API | `app/api/bookmarks/route.ts` | GET (filtering/search/pagination), DELETE (item or bulk) |
-| Import API | `app/api/import/route.ts` | POST (batch ingest with deduplication on tweetId), GET (recent IDs for incremental sync), OPTIONS (CORS) |
+| Bookmarklet Config API | `app/api/bookmarklet-config/route.ts` | GET (returns public origin & SSO-gated `MINDMARK_IMPORT_TOKEN`) |
+| Import API | `app/api/import/route.ts` | POST (batch ingest with deduplication on tweetId), GET (recent IDs for incremental sync), OPTIONS (allowlist CORS) |
 | Pipeline API | `app/api/pipeline/route.ts` | GET (status), POST (start), DELETE (stop) |
 | Settings API | `app/api/settings/route.ts` | GET (config & stats), POST (save keys), PUT (category CRUD) |
 | Obsidian Export API | `app/api/export/obsidian/route.ts` | POST (trigger sync, save vault path), GET (get path) |
@@ -270,7 +273,8 @@ May add project requirements; may not weaken universal branch/merge rules.
 | Database Client | `lib/db/index.ts` | LibSQL SQLite client connection |
 | Database Seed | `lib/db/seed.ts` | Default taxonomy and initial configuration seed script |
 | Bookmark Parser | `lib/import/parser.ts` | Normalizer for Twitter archive, Siftly and bookmarklet JSON |
-| Bookmarklet Script | `lib/import/bookmarklet.ts` | In-browser DOM scraper script for x.com/i/history (or x.com/i/bookmarks) |
+| Import CORS Helper | `lib/import/cors.ts` | Strict origin allowlist (`x.com`, `twitter.com`, `mindmark.yapaykit.com`) & `Authorization` header |
+| Bookmarklet Script | `lib/import/bookmarklet.ts` | In-browser DOM scraper script for x.com/i/history with prod origin & Bearer token support |
 | Next.js Config | `next.config.ts` | Server actions body limit and image remote patterns |
 | TypeScript Config | `tsconfig.json` | Strict TypeScript compiler options |
 | Drizzle Config | `drizzle.config.ts` | Drizzle Kit SQLite configuration |
@@ -314,8 +318,8 @@ Do not infer tool capabilities from a name alone.
 ```text
 - Turkish Summary Enforcement: AI summary outputs MUST strictly be generated in Turkish, regardless of tweet origin language (lib/ai/prompts.ts).
 - Self-Hosted Localhost Execution: App runs locally on Windows (Node.js localhost:3000); requires no external cloud backend.
-- SQLite Compatibility: File-based SQLite operations via @libsql/client using path.resolve for Windows path safety (lib/db/index.ts).
-- Bookmarklet CORS: /api/import must maintain CORS headers (Access-Control-Allow-Origin: *) to allow direct POST and GET from x.com.
+- SQLite Compatibility: File-based SQLite operations via @libsql/client using path.resolve for Windows/Linux path safety and optional DB_PATH override (lib/db/index.ts).
+- Bookmarklet CORS: /api/import must enforce strict origin allowlist CORS (https://x.com, https://twitter.com, https://mindmark.yapaykit.com) with Access-Control-Allow-Headers: Content-Type, Authorization and Vary: Origin.
 - No Guessing / Repository Reality: Verify paths, types, and commands before making changes.
 ```
 

@@ -2,12 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Network, Cpu, Upload, Settings, ExternalLink } from "lucide-react";
+import { Bookmark, Network, Cpu, Upload, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function Sidebar() {
   const pathname = usePathname();
   const [stats, setStats] = useState<{ total: number; success: number } | null>(null);
+  const [envLabel, setEnvLabel] = useState<string>("MindMark X");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setEnvLabel(
+        window.location.hostname.endsWith("yapaykit.com") ? "YapayKit Toolbox" : "Localhost"
+      );
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/settings")
@@ -28,6 +37,16 @@ export default function Sidebar() {
 
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen sticky top-0 shrink-0">
+      {/* YapayKit Toolbox Return Link */}
+      <div className="px-4 py-2.5 border-b border-zinc-800/80">
+        <a
+          href="https://www.yapaykit.com"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors"
+        >
+          ← YapayKit
+        </a>
+      </div>
+
       {/* Brand */}
       <div className="p-6 border-b border-zinc-800 flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-500/20">
@@ -87,7 +106,7 @@ export default function Sidebar() {
 
       {/* Footer */}
       <div className="p-4 border-t border-zinc-800 text-[11px] text-zinc-600 flex items-center justify-between">
-        <span>Windows Localhost</span>
+        <span>{envLabel}</span>
         <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
       </div>
     </aside>

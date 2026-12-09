@@ -1,8 +1,16 @@
 import { cleanRawOutput, parseAndResolveAnalysis } from "../lib/ai/sanitizer";
 import { parseTweetData } from "../lib/import/parser";
+import { buildImportCorsHeaders, isAllowedImportOrigin } from "../lib/import/cors";
+import { buildBookmarkletScript, getBookmarkletHref } from "../lib/import/bookmarklet";
 import { db } from "../lib/db";
 import { bookmarks, categories } from "../lib/db/schema";
 import { eq } from "drizzle-orm";
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
 
 async function runVerification() {
   console.log("=== 1. Testing Sanitizer & Robust Dual-Key Matching ===");
@@ -85,6 +93,48 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   const insertRes2 = await db.insert(bookmarks).values(parsedTweets[0]).onConflictDoNothing();
   console.log("Duplicate insert affected rows (should be 0):", insertRes2.rowsAffected);
   console.assert(insertRes2.rowsAffected === 0, "Duplicate was not ignored!");
+
+  console.log("\n=== 4. Testing /api/import CORS & Bookmarklet Generator ===");
+  const allowedOrigins = [
+    "https://x.com",
+    "https://twitter.com",
+    "https://mindmark.yapaykit.com",
+  ];
+  for (const origin of allowedOrigins) {
+    assert(isAllowedImportOrigin(origin), `Expected origin to be allowed: ${origin}`);
+    const headers = buildImportCorsHeaders(origin);
+    assert(headers["Access-Control-Allow-Origin"] === origin, `CORS origin mismatch for ${origin}`);
+    assert(
+      headers["Access-Control-Allow-Headers"]?.includes("Authorization") ?? false,
+      "Authorization header missing from Access-Control-Allow-Headers"
+    );
+    assert(headers["Vary"] === "Origin", "Vary: Origin header missing");
+  }
+
+  for (const blockedOrigin of ["https://evil.com", null] as const) {
+    assert(!isAllowedImportOrigin(blockedOrigin), `Expected origin to be rejected: ${String(blockedOrigin)}`);
+    const headers = buildImportCorsHeaders(blockedOrigin);
+    assert(!("Access-Control-Allow-Origin" in headers), "Disallowed origin should not get Allow-Origin");
+    assert(headers["Vary"] === "Origin", "Vary: Origin missing on disallowed origin");
+  }
+
+  const rawScript = buildBookmarkletScript(["12345"], {
+    apiOrigin: "https://mindmark.yapaykit.com/",
+    importToken: "test-token-abc",
+  });
+  assert(rawScript.includes('"https://mindmark.yapaykit.com"'), "Normalized apiOrigin missing in raw script");
+  assert(rawScript.includes('"Bearer " + importToken'), "Bearer token header missing in raw script");
+
+  const href = getBookmarkletHref(["12345"], {
+    apiOrigin: "https://mindmark.yapaykit.com/",
+    importToken: "test-token-abc",
+  });
+  assert(href.startsWith("javascript:"), "Bookmarklet href must start with javascript:");
+  const jsBody = href.slice("javascript:".length);
+  new Function(jsBody);
+  assert(jsBody.includes("https://mindmark.yapaykit.com"), "Minified bookmarklet missing origin");
+  assert(jsBody.includes("test-token-abc"), "Minified bookmarklet missing token");
+  console.log("CORS allowlist & Bookmarklet syntax/token checks passed!");
 
   console.log("\n ALL AUTOMATED VERIFICATIONS PASSED SUCCESSFULLY!");
 }

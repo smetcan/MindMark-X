@@ -5,21 +5,27 @@ import { parseTweetData } from "@/lib/import/parser";
 import { startPipeline } from "@/lib/ai/pipeline";
 
 import { desc } from "drizzle-orm";
+import { buildImportCorsHeaders, isAllowedImportOrigin } from "@/lib/import/cors";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
+export const dynamic = "force-dynamic";
 
-export async function OPTIONS() {
+export async function OPTIONS(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  if (origin && !isAllowedImportOrigin(origin)) {
+    return new NextResponse(null, {
+      status: 403,
+      headers: { Vary: "Origin" },
+    });
+  }
+
   return new NextResponse(null, {
     status: 204,
-    headers: CORS_HEADERS,
+    headers: buildImportCorsHeaders(origin),
   });
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const corsHeaders = buildImportCorsHeaders(req.headers.get("origin"));
   try {
     const recent = await db
       .select({ tweetId: bookmarks.tweetId })
@@ -34,17 +40,18 @@ export async function GET() {
         latestTweetId: ids[0] || null,
         recentIds: ids,
       },
-      { headers: CORS_HEADERS }
+      { headers: corsHeaders }
     );
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || "Failed to fetch sync state" },
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: corsHeaders }
     );
   }
 }
 
 export async function POST(req: NextRequest) {
+  const corsHeaders = buildImportCorsHeaders(req.headers.get("origin"));
   try {
     const body = await req.json();
     const parsed = parseTweetData(body);
@@ -52,7 +59,7 @@ export async function POST(req: NextRequest) {
     if (parsed.length === 0) {
       return NextResponse.json(
         { error: "No valid tweets found in payload" },
-        { status: 400, headers: CORS_HEADERS }
+        { status: 400, headers: corsHeaders }
       );
     }
 
@@ -81,13 +88,13 @@ export async function POST(req: NextRequest) {
         skipped,
         total: parsed.length,
       },
-      { headers: CORS_HEADERS }
+      { headers: corsHeaders }
     );
   } catch (err) {
     console.error("[api/import] POST error:", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to import bookmarks" },
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: corsHeaders }
     );
   }
 }

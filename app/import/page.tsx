@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, FileJson, CheckCircle2, Bookmark, Terminal, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste } from "lucide-react";
-import { getBookmarkletHref, BOOKMARKLET_RAW_SCRIPT } from "@/lib/import/bookmarklet";
+import { Upload, FileJson, CheckCircle2, Bookmark, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste, Eye, EyeOff, KeyRound } from "lucide-react";
+import { buildBookmarkletScript, getBookmarkletHref, DEFAULT_PRODUCTION_ORIGIN } from "@/lib/import/bookmarklet";
 import Link from "next/link";
 
 export default function ImportPage() {
@@ -13,6 +13,10 @@ export default function ImportPage() {
   const [copied, setCopied] = useState(false);
   const [bmCopied, setBmCopied] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [apiOrigin, setApiOrigin] = useState<string>(DEFAULT_PRODUCTION_ORIGIN);
+  const [importToken, setImportToken] = useState<string>("");
+  const [hasServerToken, setHasServerToken] = useState<boolean>(false);
+  const [showToken, setShowToken] = useState<boolean>(false);
 
   const bookmarkletRef = useRef<HTMLAnchorElement>(null);
 
@@ -28,11 +32,31 @@ export default function ImportPage() {
     } catch {}
   };
 
+  const fetchBookmarkletConfig = async () => {
+    try {
+      const res = await fetch("/api/bookmarklet-config");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.defaultOrigin) {
+          setApiOrigin(data.defaultOrigin);
+        } else if (typeof window !== "undefined" && window.location.protocol === "https:") {
+          setApiOrigin(window.location.origin);
+        }
+        if (typeof data.importToken === "string" && data.importToken) {
+          setImportToken(data.importToken);
+        }
+        setHasServerToken(Boolean(data.hasServerToken));
+      }
+    } catch {}
+  };
+
   useEffect(() => {
     fetchRecentIds();
+    fetchBookmarkletConfig();
   }, []);
 
-  const bookmarkletHref = getBookmarkletHref(recentIds);
+  const bookmarkletHref = getBookmarkletHref(recentIds, { apiOrigin, importToken });
+  const consoleScript = buildBookmarkletScript(recentIds, { apiOrigin, importToken }).trim();
 
   useEffect(() => {
     if (bookmarkletRef.current) {
@@ -126,7 +150,7 @@ export default function ImportPage() {
   };
 
   const handleCopyConsole = () => {
-    navigator.clipboard.writeText(BOOKMARKLET_RAW_SCRIPT.trim());
+    navigator.clipboard.writeText(consoleScript);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -280,6 +304,91 @@ export default function ImportPage() {
             </p>
           </div>
 
+          {/* Production Origin & Bearer Token Configuration */}
+          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+                <KeyRound size={14} className="text-indigo-400" />
+                Prodüksiyon Origin & Bearer Token
+              </span>
+              <span
+                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+                  hasServerToken
+                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                }`}
+              >
+                {hasServerToken ? "Sunucudan yüklendi" : "Manuel / Opsiyonel"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="bm-origin" className="text-[11px] text-zinc-400">
+                    Hedef MindMark Origin
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setApiOrigin(DEFAULT_PRODUCTION_ORIGIN)}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors"
+                    >
+                      Prod
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== "undefined") {
+                          setApiOrigin(window.location.origin);
+                        }
+                      }}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors"
+                    >
+                      Mevcut Origin
+                    </button>
+                  </div>
+                </div>
+                <input
+                  id="bm-origin"
+                  type="url"
+                  value={apiOrigin}
+                  onChange={(e) => setApiOrigin(e.target.value)}
+                  placeholder="https://mindmark.yapaykit.com"
+                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bm-token" className="block text-[11px] text-zinc-400 mb-1">
+                  Bearer Token (MINDMARK_IMPORT_TOKEN)
+                </label>
+                <div className="relative">
+                  <input
+                    id="bm-token"
+                    type={showToken ? "text" : "password"}
+                    value={importToken}
+                    onChange={(e) => setImportToken(e.target.value)}
+                    placeholder="MINDMARK_IMPORT_TOKEN"
+                    className="w-full pl-3 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowToken((prev) => !prev)}
+                    aria-label={showToken ? "Tokeni gizle" : "Tokeni göster"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                  >
+                    {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-zinc-500">
+              Oluşturulan bookmarklet kişisel Bearer token&apos;ınızı içerir; başkalarıyla paylaşmayın.
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Method A: Drag & Drop */}
             <div className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col items-center justify-between text-center gap-3">
@@ -358,9 +467,10 @@ export default function ImportPage() {
               <li>Sayfa açıkken yer imleri çubuğundaki <strong>🔖 X Bookmarks Aktar</strong> butonuna tıklayın.</li>
               <li>Açılan panelde <strong>"🎯 Eski tweette dur"</strong> seçeneği aktiftir. <strong>"▶ Otomatik Kaydır"</strong> butonuna basın.</li>
               <li>Sayfadaki yeni tweetler taranıp daha önce aktarılmış eski tweete gelindiği anda tarama otomatik durdurulur.</li>
-              <li>Toplanan yeni tweetleri uygulamaya aktarmak için iki yöntemden birini seçin:
+              <li>Toplanan yeni tweetleri uygulamaya aktarmak için üç yöntemden birini seçin:
                 <ul className="list-disc list-inside ml-4 mt-1 space-y-1 text-zinc-300">
-                  <li><strong>📋 Panoya Kopyala (En Pratiği):</strong> Butona basın, ardından MindMark X sayfasında <strong>"📋 Panodan Yapıştır & Aktar"</strong> butonuna tıklayın.</li>
+                  <li><strong>🚀 MindMark&apos;a Gönder (Tek Tık):</strong> Yapılandırılan prodüksiyon origin ve Bearer token ile doğrudan <code>/api/import</code> ucuna aktarır.</li>
+                  <li><strong>📋 Panoya Kopyala:</strong> Butona basın, ardından MindMark X sayfasında <strong>&quot;📋 Panodan Yapıştır &amp; Aktar&quot;</strong> butonuna tıklayın.</li>
                   <li><strong>📥 JSON İndir:</strong> Tek tıkla <code>.json</code> dosyasını indirip bu sayfadaki sürükle-bırak alanına bırakın.</li>
                 </ul>
               </li>
@@ -392,7 +502,7 @@ export default function ImportPage() {
           </div>
 
           <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 font-mono overflow-x-auto max-h-80">
-            {BOOKMARKLET_RAW_SCRIPT.trim()}
+            {consoleScript}
           </pre>
         </div>
       )}
