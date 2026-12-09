@@ -1,9 +1,39 @@
+## 2026-12-09 12:18 — Contabo VPS Canlı Kurulumu ve YapayKit SSO Entegrasyonu Tamamlandı
+
+- **Type:** `Deployment`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `69edcb4`
+- **Developer:** `AI Agent`
+- **Scope:** `Contabo VPS, systemd, Caddy, yapaykit-sso-gate, SQLite Yedekleme`
+
+### Summary
+MindMark-X uygulaması Contabo VPS üzerinde `mindmark` sistem kullanıcısı ile `/opt/mindmark` altına kurularak `127.0.0.1:3010` üzerinde `mindmark.service` olarak devreye alındı. `MINDMARK_IMPORT_TOKEN` değeri `/opt/yapaykit-sso/.env` ile eşitlenip `yapaykit-sso-gate.service` yeniden başlatıldı, Caddy `mindmark.yapaykit.com` için `yapaykit_sso` arkasına bağlandı ve günlük SQLite yedekleme zamanlayıcısı etkinleştirildi.
+
+### Changes
+- `/opt/mindmark`: `mindmark` sistem kullanıcısı, `0700` izinli `data` ve `backups` dizinleri oluşturuldu; `69edcb4` sürümü `npm ci && npm run build` ile derlendi.
+- `/opt/mindmark/.env` ve `/opt/yapaykit-sso/.env`: `0600` izinleriyle `MINDMARK_IMPORT_TOKEN` eşitlendi; `/opt/mindmark/data/sqlite.db` şeması (`drizzle-kit push --force`) ve varsayılan veriler (`npm run db:seed`) yüklenip `0600` izni uygulandı.
+- `/etc/systemd/system/mindmark.service`: `127.0.0.1:3010`, `MemoryMax=1.5G` ve `ProtectSystem=strict` yalıtımıyla kuruldu ve etkinleştirildi; `yapaykit-sso-gate.service` yeniden başlatıldı.
+- `/opt/mindmark/backup-db.py`, `mindmark-backup.service`, `mindmark-backup.timer`: Günlük `03:45` SQLite online `.backup()` + `PRAGMA integrity_check` yedeği (14 kopya saklama) kuruldu ve test edildi.
+- `/etc/caddy/Caddyfile`: `import yapaykit_sso` ve `reverse_proxy 127.0.0.1:3010` ile `mindmark.yapaykit.com` eklendi, doğrulandı ve Caddy yeniden yüklendi.
+
+### Validation
+- `curl -sS -D - -H "Accept: text/html" https://mindmark.yapaykit.com/` (`302` → `https://www.yapaykit.com/login?next=...`) — `PASS`
+- `curl` header spoofing (`-H "X-YapayKit-Auth: verified"` çerezsiz `/api/bookmarklet-config` ve `/api/import` → `401`) — `PASS`
+- `curl -X OPTIONS -H "Origin: https://x.com" https://mindmark.yapaykit.com/api/import` (`204`, `Access-Control-Allow-Origin: https://x.com`, `Authorization` izinli) — `PASS`
+- `curl -X OPTIONS -H "Origin: https://evil.com" https://mindmark.yapaykit.com/api/import` (`403`, `Access-Control-Allow-Origin` yok) — `PASS`
+- `curl -H "Authorization: Bearer <invalid>" https://mindmark.yapaykit.com/api/import` (`401`) — `PASS`
+- `curl -H "Authorization: Bearer <valid>" -H "Origin: https://x.com" https://mindmark.yapaykit.com/api/import` (`200`, `Access-Control-Allow-Origin: https://x.com`) — `PASS`
+
+### Notes
+Sözleşme v1.0 Faz 4 tüm güvenlik, CORS, SSO ve yedekleme kontrollerini geçti.
+
 ## 2026-12-09 12:10 — YapayKit SSO & Toolbox Faz 4: CORS, Bookmarklet Bearer Token ve Dönüş Linki Eklendi
 
 - **Type:** `Feature`
 - **Status:** `Completed`
 - **Branch:** `main`
-- **Commit:** `pending`
+- **Commit:** `69edcb4`
 - **Developer:** `AI Agent`
 - **Scope:** `YapayKit SSO Entegrasyonu, Import API & Bookmarklet, Navigasyon`
 
