@@ -9,6 +9,7 @@ import {
   type AiProfile,
   type AiProviderId,
 } from "@/lib/ai/profiles";
+import { useDialog } from "@/components/dialog-provider";
 
 interface Category {
   id: string;
@@ -18,6 +19,7 @@ interface Category {
 }
 
 export default function SettingsPage() {
+  const { showAlert, showConfirm } = useDialog();
   const [settings, setSettings] = useState<Record<string, string>>({
     active_provider: "google",
     enable_vision: "true",
@@ -73,7 +75,7 @@ export default function SettingsPage() {
   const handleAddProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProfile.apiKey.trim()) {
-      alert("Lütfen bir API Key girin.");
+      await showAlert({ title: "Eksik Bilgi", message: "Lütfen bir API Key girin.", variant: "warning" });
       return;
     }
 
@@ -91,7 +93,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Profil eklenemedi.");
+        await showAlert({ title: "Hata", message: data.error || "Profil eklenemedi.", variant: "error" });
         return;
       }
       setProfiles(data.profiles || []);
@@ -100,7 +102,7 @@ export default function SettingsPage() {
       setShowNewKey(false);
       flashProfileFeedback("Profil eklendi!");
     } catch {
-      alert("Profil eklenirken hata oluştu.");
+      await showAlert({ title: "Hata", message: "Profil eklenirken hata oluştu.", variant: "error" });
     } finally {
       setProfileBusy(false);
     }
@@ -116,14 +118,14 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Aktif profil değiştirilemedi.");
+        await showAlert({ title: "Hata", message: data.error || "Aktif profil değiştirilemedi.", variant: "error" });
         return;
       }
       setProfiles(data.profiles || []);
       setActiveProfileId(data.activeProfileId ?? null);
       flashProfileFeedback("Aktif sağlayıcı güncellendi!");
     } catch {
-      alert("Aktif profil güncellenemedi.");
+      await showAlert({ title: "Hata", message: "Aktif profil güncellenemedi.", variant: "error" });
     } finally {
       setProfileBusy(false);
     }
@@ -131,7 +133,13 @@ export default function SettingsPage() {
 
   const handleDeleteProfile = async (profile: AiProfile) => {
     const meta = getProviderMeta(profile.provider);
-    if (!confirm(`${meta.name} (${profile.model}) profilini silmek istediğinize emin misiniz?`)) {
+    const confirmed = await showConfirm({
+      title: "Profili Sil",
+      message: `${meta.name} (${profile.model}) profilini silmek istediğinize emin misiniz?`,
+      variant: "danger",
+      confirmText: "Sil",
+    });
+    if (!confirmed) {
       return;
     }
     setProfileBusy(true);
@@ -143,14 +151,14 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Profil silinemedi.");
+        await showAlert({ title: "Hata", message: data.error || "Profil silinemedi.", variant: "error" });
         return;
       }
       setProfiles(data.profiles || []);
       setActiveProfileId(data.activeProfileId ?? null);
       flashProfileFeedback("Profil silindi.");
     } catch {
-      alert("Profil silinirken hata oluştu.");
+      await showAlert({ title: "Hata", message: "Profil silinirken hata oluştu.", variant: "error" });
     } finally {
       setProfileBusy(false);
     }
@@ -167,9 +175,11 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         flashProfileFeedback("Görsel analizi ayarı kaydedildi.");
+      } else {
+        await showAlert({ title: "Hata", message: "Görsel analizi ayarı kaydedilemedi.", variant: "error" });
       }
     } catch {
-      alert("Görsel analizi ayarı kaydedilemedi.");
+      await showAlert({ title: "Hata", message: "Görsel analizi ayarı kaydedilemedi.", variant: "error" });
     }
   };
 
@@ -206,7 +216,11 @@ export default function SettingsPage() {
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCat.id || !newCat.name) {
-      alert("Lütfen kategori ID (slug) ve adını girin.");
+      await showAlert({
+        title: "Eksik Bilgi",
+        message: "Lütfen kategori ID (slug) ve adını girin.",
+        variant: "warning",
+      });
       return;
     }
 
@@ -219,14 +233,22 @@ export default function SettingsPage() {
       if (res.ok) {
         setCategories((prev) => [...prev, newCat]);
         setNewCat({ id: "", name: "", color: "#3b82f6", description: "" });
+      } else {
+        await showAlert({ title: "Hata", message: "Kategori eklenemedi.", variant: "error" });
       }
-    } catch (err) {
-      alert("Kategori eklenemedi.");
+    } catch {
+      await showAlert({ title: "Hata", message: "Kategori eklenemedi.", variant: "error" });
     }
   };
 
   const handleDeleteCategory = async (id: string) => {
-    if (!confirm(`"${id}" kategorisini silmek istediğinize emin misiniz?`)) return;
+    const confirmed = await showConfirm({
+      title: "Kategoriyi Sil",
+      message: `"${id}" kategorisini silmek istediğinize emin misiniz?`,
+      variant: "danger",
+      confirmText: "Sil",
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch("/api/settings", {
         method: "PUT",
@@ -235,9 +257,11 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         setCategories((prev) => prev.filter((c) => c.id !== id));
+      } else {
+        await showAlert({ title: "Hata", message: "Kategori silinemedi.", variant: "error" });
       }
-    } catch (err) {
-      alert("Kategori silinemedi.");
+    } catch {
+      await showAlert({ title: "Hata", message: "Kategori silinemedi.", variant: "error" });
     }
   };
 
@@ -637,19 +661,29 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={async () => {
-              if (!confirm("Tüm yer imlerini silmek istediğinize emin misiniz? Kategoriler ve API anahtarlarınız korunacaktır.")) return;
+              const confirmed = await showConfirm({
+                title: "Tüm Yer İmlerini Sil",
+                message: "Tüm yer imlerini silmek istediğinize emin misiniz? Kategoriler ve API anahtarlarınız korunacaktır.",
+                variant: "danger",
+                confirmText: "Tümünü Sil",
+              });
+              if (!confirmed) return;
               try {
                 const res = await fetch("/api/bookmarks?all=true", { method: "DELETE" });
                 if (res.ok) {
-                  alert("Tüm yer imleri başarıyla temizlendi.");
+                  await showAlert({
+                    title: "Temizlendi",
+                    message: "Tüm yer imleri başarıyla temizlendi.",
+                    variant: "success",
+                  });
                 } else {
-                  alert("Silme işlemi başarısız oldu.");
+                  await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
                 }
-              } catch (err) {
-                alert("Hata oluştu.");
+              } catch {
+                await showAlert({ title: "Hata", message: "Hata oluştu.", variant: "error" });
               }
             }}
-            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-semibold shrink-0 transition-colors shadow-sm"
+            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-semibold shrink-0 transition-colors shadow-sm cursor-pointer"
           >
             Tüm Yer İmlerini Temizle
           </button>

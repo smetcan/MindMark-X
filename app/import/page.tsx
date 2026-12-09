@@ -4,8 +4,10 @@ import { useState, useRef, useEffect } from "react";
 import { Upload, FileJson, CheckCircle2, Bookmark, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste, Eye, EyeOff, KeyRound, AlertTriangle, Loader2 } from "lucide-react";
 import { buildBookmarkletScript, getBookmarkletHref, DEFAULT_PRODUCTION_ORIGIN } from "@/lib/import/bookmarklet";
 import Link from "next/link";
+import { useDialog } from "@/components/dialog-provider";
 
 export default function ImportPage() {
+  const { showAlert } = useDialog();
   const [activeTab, setActiveTab] = useState<"file" | "bookmarklet" | "console">("bookmarklet");
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -208,13 +210,21 @@ export default function ImportPage() {
 
       const resJson = await res.json();
       if (!res.ok) {
-        alert(resJson.error || "İçe aktarma başarısız oldu.");
+        await showAlert({
+          title: "İçe Aktarma Hatası",
+          message: resJson.error || "İçe aktarma başarısız oldu.",
+          variant: "error",
+        });
       } else {
         setUploadResult(resJson);
         fetchRecentIds();
       }
     } catch (err) {
-      alert("Dosya okuma veya JSON parse hatası: " + (err instanceof Error ? err.message : String(err)));
+      await showAlert({
+        title: "Dosya Okuma Hatası",
+        message: "Dosya okuma veya JSON parse hatası: " + (err instanceof Error ? err.message : String(err)),
+        variant: "error",
+      });
     } finally {
       setUploading(false);
     }
@@ -227,7 +237,11 @@ export default function ImportPage() {
     try {
       const text = await navigator.clipboard.readText();
       if (!text || !text.trim()) {
-        alert("Panoda kopyalanmış veri bulunamadı! Lütfen X üzerinde bookmarklet'ten '📋 Panoya Kopyala' butonuna basın.");
+        await showAlert({
+          title: "Pano Boş",
+          message: "Panoda kopyalanmış veri bulunamadı! Lütfen X üzerinde bookmarklet'ten '📋 Kopyala' butonuna basın.",
+          variant: "warning",
+        });
         return;
       }
 
@@ -235,7 +249,11 @@ export default function ImportPage() {
       try {
         data = JSON.parse(text);
       } catch {
-        alert("Panodaki içerik geçerli bir tweet JSON listesi değil. Lütfen bookmarklet'ten '📋 Panoya Kopyala' butonunu kullandığınızdan emin olun.");
+        await showAlert({
+          title: "Geçersiz Format",
+          message: "Panodaki içerik geçerli bir tweet JSON listesi değil. Lütfen bookmarklet'ten '📋 Kopyala' butonunu kullandığınızdan emin olun.",
+          variant: "warning",
+        });
         return;
       }
 
@@ -247,13 +265,21 @@ export default function ImportPage() {
 
       const resJson = await res.json();
       if (!res.ok) {
-        alert(resJson.error || "İçe aktarma başarısız oldu.");
+        await showAlert({
+          title: "İçe Aktarma Hatası",
+          message: resJson.error || "İçe aktarma başarısız oldu.",
+          variant: "error",
+        });
       } else {
         setUploadResult(resJson);
         fetchRecentIds();
       }
     } catch (err) {
-      alert("Panodan okuma hatası: " + (err instanceof Error ? err.message : String(err)));
+      await showAlert({
+        title: "Pano Hatası",
+        message: "Panodan okuma hatası: " + (err instanceof Error ? err.message : String(err)),
+        variant: "error",
+      });
     } finally {
       setUploading(false);
     }
@@ -573,7 +599,12 @@ export default function ImportPage() {
                 draggable={true}
                 onClick={(e) => {
                   e.preventDefault();
-                  alert("Bu butona doğrudan tıklamak yerine, tarayıcınızın Yer İmleri (Favoriler) çubuğuna sürükleyip bırakın veya yanındaki 'Kodu Kopyala' seçeneğini kullanın!");
+                  void showAlert({
+                    title: "Yer İmleri Çubuğuna Sürükleyin",
+                    message:
+                      "Bu butona doğrudan tıklamak yerine, tarayıcınızın Yer İmleri (Favoriler) çubuğuna sürükleyip bırakın veya yanındaki 'Yer İmi Kodunu Kopyala' seçeneğini kullanın!",
+                    variant: "info",
+                  });
                 }}
                 className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/20 cursor-grab active:cursor-grabbing select-none transition-colors"
               >

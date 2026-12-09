@@ -5,8 +5,10 @@ import BookmarkCard, { BookmarkData } from "@/components/bookmark-card";
 import BookmarkFilter from "@/components/bookmark-filter";
 import { Upload, Sparkles, RefreshCw, Layers, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useDialog } from "@/components/dialog-provider";
 
 export default function Home() {
+  const { showAlert, showConfirm } = useDialog();
   const [bookmarks, setBookmarks] = useState<BookmarkData[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string; color: string }[]>([]);
   const [total, setTotal] = useState(0);
@@ -84,29 +86,49 @@ export default function Home() {
   }, [loadBookmarks]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Bu yer imini silmek istediğinize emin misiniz?")) return;
+    const confirmed = await showConfirm({
+      title: "Yer İmini Sil",
+      message: "Bu yer imini silmek istediğinize emin misiniz?",
+      variant: "danger",
+      confirmText: "Sil",
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/bookmarks?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         setBookmarks((prev) => prev.filter((b) => b.id !== id));
         setTotal((prev) => Math.max(0, prev - 1));
+      } else {
+        await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
       }
-    } catch (err) {
-      alert("Silme işlemi başarısız oldu.");
+    } catch {
+      await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
     }
   };
 
   const handleClearAll = async () => {
-    if (!confirm("Tüm yer imlerini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.")) return;
+    const confirmed = await showConfirm({
+      title: "Tüm Yer İmlerini Sil",
+      message: "Tüm yer imlerini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
+      variant: "danger",
+      confirmText: "Tümünü Sil",
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch("/api/bookmarks?all=true", { method: "DELETE" });
       if (res.ok) {
         setBookmarks([]);
         setTotal(0);
-        alert("Tüm yer imleri başarıyla temizlendi.");
+        await showAlert({
+          title: "Temizlendi",
+          message: "Tüm yer imleri başarıyla temizlendi.",
+          variant: "success",
+        });
+      } else {
+        await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
       }
-    } catch (err) {
-      alert("Silme işlemi başarısız oldu.");
+    } catch {
+      await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
     }
   };
 
@@ -128,7 +150,11 @@ export default function Home() {
           data.message === "Pipeline is already running."
             ? "Başka bir analiz işlemi devam ediyor, lütfen tamamlanmasını bekleyin."
             : data.error || data.message || "Analiz başlatılamadı.";
-        alert(msg);
+        await showAlert({
+          title: data.message === "Pipeline is already running." ? "Analiz Devam Ediyor" : "Hata",
+          message: msg,
+          variant: data.message === "Pipeline is already running." ? "warning" : "error",
+        });
         return;
       }
 
@@ -175,7 +201,7 @@ export default function Home() {
       pollTimersRef.current.set(id, initialTimer);
     } catch {
       stopAnalyzing(id);
-      alert("Analiz başlatılamadı.");
+      await showAlert({ title: "Hata", message: "Analiz başlatılamadı.", variant: "error" });
     }
   };
 

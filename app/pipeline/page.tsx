@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Cpu, Play, Square, RefreshCw, CheckCircle2, AlertTriangle, Sparkles, Clock, FolderSync } from "lucide-react";
 import Link from "next/link";
+import { useDialog } from "@/components/dialog-provider";
 
 interface PipelineStatus {
   isRunning: boolean;
@@ -15,6 +16,7 @@ interface PipelineStatus {
 }
 
 export default function PipelinePage() {
+  const { showAlert } = useDialog();
   const [status, setStatus] = useState<PipelineStatus>({
     isRunning: false,
     total: 0,
@@ -65,10 +67,18 @@ export default function PipelinePage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Analiz başlatılamadı.");
+        await showAlert({
+          title: "Analiz Başlatılamadı",
+          message: data.error || "Analiz başlatılamadı.",
+          variant: "error",
+        });
       }
-    } catch (err) {
-      alert("Sunucuyla iletişim kurulamadı.");
+    } catch {
+      await showAlert({
+        title: "Bağlantı Hatası",
+        message: "Sunucuyla iletişim kurulamadı.",
+        variant: "error",
+      });
     } finally {
       setActionLoading(false);
     }
@@ -90,10 +100,18 @@ export default function PipelinePage() {
         setObsidianSuccess(`${data.total} yer imi Obsidian'a senkronize edildi (${data.created} yeni)`);
         setTimeout(() => setObsidianSuccess(null), 5000);
       } else {
-        alert("Hata: " + (data.error || "Aktarım başarısız."));
+        await showAlert({
+          title: "Obsidian Aktarım Hatası",
+          message: data.error || "Aktarım başarısız.",
+          variant: "error",
+        });
       }
     } catch (err: any) {
-      alert("Bağlantı hatası: " + err.message);
+      await showAlert({
+        title: "Bağlantı Hatası",
+        message: "Bağlantı hatası: " + (err?.message || "Bilinmeyen hata"),
+        variant: "error",
+      });
     } finally {
       setSyncingObsidian(false);
     }

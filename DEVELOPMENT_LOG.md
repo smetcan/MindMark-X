@@ -1,3 +1,32 @@
+## 2026-12-09 15:09 — Klasik Tarayıcı Alert/Confirm Pencereleri Modern Native Modal Sistemine Geçirildi
+
+- **Type:** `Feature`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Modal Altyapısı (components/dialog-provider.tsx, app/globals.css, app/layout.tsx) ve Tüm Uygulama Sayfaları`
+
+### Summary
+Uygulama genelindeki 33 adet klasik tarayıcı `alert()` ve `confirm()` çağrısı, karanlık zinc temasıyla uyumlu, klavye/odak yönetimli, `Esc` ve dışarı tıklama (`closedby="any"` + fallback) destekli yerel `<dialog>` tabanlı `DialogProvider` (`showAlert` / `showConfirm`) modal sistemi ile değiştirildi. `x.com` üzerinde bağımsız çalışan bookmarklet betiği ise 13 KB boyut sınırını korumak için değiştirilmedi.
+
+### Changes
+- `components/dialog-provider.tsx` ve `app/layout.tsx`:
+  - `info`, `success`, `warning`, `error` ve `danger` varyantlarını destekleyen, istek kuyruklu (`queueRef`), silme onaylarında güvenli `İptal` odaklamalı ve `useDialog()` hook'lu `DialogProvider` oluşturularak kök yerleşime bağlandı.
+- `app/globals.css`:
+  - `dialog:modal` ve `dialog::backdrop` için arka plan bulanıklığı ile kaydırma kilidi (`overscroll-behavior: contain`, `overflow: hidden`) kuralları eklendi.
+- `app/page.tsx`, `app/import/page.tsx`, `app/pipeline/page.tsx`, `app/settings/page.tsx`:
+  - Tüm yer imi/profil/kategori silme onayları (`showConfirm`) ile hata, eksik bilgi ve başarı bildirimleri (`showAlert`) modern modal pencerelerine taşındı.
+
+### Validation
+- `Select-String` (`app/`, `components/` içinde kalan `alert`/`confirm`/`prompt`) — `PASS` (0 eşleşme)
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Değişiklikler yerel çalışma alanında doğrulandı; Git push ve Contabo VPS dağıtımı kullanıcı onayı sonrasında yapılacaktır.
+
 ## 2026-12-09 14:54 — Tekil Kart Analizinde Canlı Spinner ve Özet Gelene Kadar İzleme Eklendi
 
 - **Type:** `Fix`
