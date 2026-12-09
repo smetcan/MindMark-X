@@ -1,3 +1,37 @@
+## 2026-12-09 14:11 — Uzun Gönderilerin Kesilmesini Önleyen Tam Metin Yakalama ve Kart Genişletme Eklendi
+
+- **Type:** `Fix`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Arayüz Gösterimi (components/), Bookmarklet, Parser ve İçe Aktarma API'si (lib/import/, app/api/import/)`
+
+### Summary
+İçe aktarılan X gönderilerinin hem kart/mindmap arayüzünde satır sınırına (`line-clamp`) takılarak kesilmesi hem de X zaman akışında "Daha fazla göster" arkasına gizlenen uzun gönderilerin (Note Tweet / X Article) eksik yakalanması sorunu çözüldü. Artık bookmark kartlarında ve zihin haritası yan çekmecesinde taşan metinler için "Devamını gör / Daha az göster" butonu gösterilirken, bookmarklet ve parser katmanları da tam metni yakalayıp mevcut kısaltılmış kayıtları yeniden içe aktarmada otomatik günceller.
+
+### Changes
+- `components/bookmark-card.tsx`:
+  - `ResizeObserver` tabanlı taşma algılaması ile 6 satırı aşan metinler için `Devamını gör` / `Daha az göster` açma-kapama düğmesi ve `break-words` taşma koruması eklendi.
+- `components/mindmap-canvas.tsx`:
+  - Zihin haritası yan çekmecesindeki gönderiler için 3 satır sınırını kontrol eden `DrawerBookmarkItem` bileşeni ve `Devamını gör` / `Daha az göster` düğmesi eklendi.
+- `lib/import/bookmarklet.ts`:
+  - X GraphQL yanıtlarını (`fetch` ve `XMLHttpRequest`) izleyen ağ kancası, DOM elemanı üzerinden React Fiber inceleyicisi (`extractFromReactFiber`), `note_tweet` / `article` çözümleyicisi (`extractFullTextFromTweetObj`) ve URL bölünmesini önleyen `extractCleanDomText` eklendi; yakalanan tweetlerin daha uzun tam metin bulunduğunda güncellenmesi sağlandı.
+- `lib/import/parser.ts`:
+  - `extractFullTweetText` ve `expandEntityUrls` yardımcılarıyla `article.article_results.result` ve `note_tweet.note_tweet_results.result` içeriklerinin tam metin ve açık URL olarak çıkarılması sağlandı.
+- `app/api/import/route.ts` ve `app/import/page.tsx`:
+  - Aynı `tweetId` ile yeniden içe aktarılan gönderilerde veritabanındaki metin daha kısaysa yalnızca `text` alanını güncelleyen (`updated` sayacı dönen) iyileştirme ve köprü/dosya başarı bildirimlerine güncellenen kayıt bilgisi eklendi.
+- `test/verify.ts`:
+  - Note Tweet URL genişletme, X Article blok birleştirme ve bookmarklet tam metin yardımcıları için otomatik doğrulama testleri eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+Daha önce kesilmiş şekilde kaydedilen eski gönderilerin tamamlanması için `/import` sayfasından güncel bookmarklet kodunun tarayıcıya yeniden kaydedilip X üzerinde "Eski tweette dur" işareti kaldırılarak tekrar aktarılması yeterlidir; mevcut kayıtlar üzerine yazılmadan daha uzun metinle güncellenir. Contabo VPS güncellemesi kullanıcı onayı sonrasında uygulanacaktır.
+
 ## 2026-12-09 13:33 — Çoklu Yapay Zeka Sağlayıcısı, Model ve API Key Profil Yönetimi Eklendi
 
 - **Type:** `Feature`

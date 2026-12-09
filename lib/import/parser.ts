@@ -1,6 +1,65 @@
 import { NewBookmark } from "../db/schema";
 import crypto from "crypto";
 
+function expandEntityUrls(text: string, urls: unknown): string {
+  if (!text || !Array.isArray(urls) || urls.length === 0) return text;
+  let out = text;
+  for (const u of urls) {
+    if (
+      u &&
+      typeof u === "object" &&
+      typeof (u as Record<string, unknown>).url === "string" &&
+      (u as Record<string, string>).url &&
+      typeof (u as Record<string, unknown>).expanded_url === "string" &&
+      (u as Record<string, string>).expanded_url
+    ) {
+      const rec = u as Record<string, string>;
+      out = out.split(rec.url).join(rec.expanded_url);
+    }
+  }
+  return out;
+}
+
+function extractFullTweetText(t: Record<string, any>): string {
+  // 1. X Article
+  const article = t.article?.article_results?.result;
+  if (article && typeof article === "object") {
+    const parts: string[] = [];
+    if (typeof article.title === "string" && article.title.trim()) {
+      parts.push(article.title.trim());
+    }
+    const blocks = Array.isArray(article.content_state?.blocks)
+      ? article.content_state.blocks
+      : null;
+    if (blocks && blocks.length > 0) {
+      for (const b of blocks) {
+        if (b && typeof b.text === "string" && b.text.trim()) {
+          parts.push(b.text.trim());
+        }
+      }
+    } else if (typeof article.preview_text === "string" && article.preview_text.trim()) {
+      parts.push(article.preview_text.trim());
+    }
+    const articleText = parts.join("\n\n").trim();
+    if (articleText) return articleText;
+  }
+
+  // 2. Note Tweet (>280 chars long-form)
+  const noteTweet = t.note_tweet?.note_tweet_results?.result || t.note_tweet;
+  if (noteTweet && typeof noteTweet.text === "string" && noteTweet.text.trim()) {
+    return expandEntityUrls(noteTweet.text.trim(), noteTweet.entity_set?.urls);
+  }
+
+  // 3. Standard Tweet
+  const rawText = t.full_text || t.text || t.legacy?.full_text || t.legacy?.text;
+  if (typeof rawText === "string" && rawText.trim()) {
+    const stdUrls = t.legacy?.entities?.urls || t.entities?.urls;
+    return expandEntityUrls(rawText.trim(), stdUrls);
+  }
+
+  return "";
+}
+
 export function parseTweetData(rawInput: unknown): NewBookmark[] {
   let items: unknown[] = [];
 
@@ -39,9 +98,7 @@ export function parseTweetData(rawInput: unknown): NewBookmark[] {
     seenIds.add(tweetId);
 
     // 2. Tweet Text
-    const text = String(
-      t.full_text || t.text || t.legacy?.full_text || t.legacy?.text || ""
-    ).trim();
+    const text = extractFullTweetText(t);
 
     // 3. Author info (Resolving both legacy and new X core schema)
     let authorName = "Unknown";

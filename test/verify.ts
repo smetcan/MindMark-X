@@ -86,6 +86,63 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   console.assert(parsedTweets[0].authorName === "Tech Explorer", "Author name extraction failed from core!");
   console.assert(parsedTweets[0].authorHandle === "@techexplorer", "Author handle extraction failed from core!");
 
+  // Mock Note Tweet (>280 chars) & X Article
+  const longFormTweets = [
+    {
+      rest_id: "190000000000000002",
+      legacy: {
+        id_str: "190000000000000002",
+        full_text: "Kısa kesilmiş önizleme... https://t.co/short1",
+      },
+      note_tweet: {
+        note_tweet_results: {
+          result: {
+            text: "Bu çok uzun bir Note Tweet metnidir ve tamamının eksiksiz alınması gerekir: https://t.co/short1",
+            entity_set: {
+              urls: [
+                {
+                  url: "https://t.co/short1",
+                  expanded_url: "https://example.com/full-guide",
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+    {
+      rest_id: "190000000000000003",
+      text: "Article preview...",
+      article: {
+        article_results: {
+          result: {
+            title: "X Makale Başlığı",
+            content_state: {
+              blocks: [
+                { text: "Birinci paragraf içeriği." },
+                { text: "İkinci paragraf içeriği." },
+              ],
+            },
+          },
+        },
+      },
+    },
+  ];
+  const parsedLongForm = parseTweetData(longFormTweets);
+  assert(parsedLongForm.length === 2, "Expected 2 long-form tweets parsed");
+  assert(
+    parsedLongForm[0].text.includes("Bu çok uzun bir Note Tweet metnidir") &&
+      parsedLongForm[0].text.includes("https://example.com/full-guide") &&
+      !parsedLongForm[0].text.includes("https://t.co/short1"),
+    "Note tweet full text or URL expansion failed!"
+  );
+  assert(
+    parsedLongForm[1].text.includes("X Makale Başlığı") &&
+      parsedLongForm[1].text.includes("Birinci paragraf içeriği.") &&
+      parsedLongForm[1].text.includes("İkinci paragraf içeriği."),
+    "X Article extraction failed!"
+  );
+
   console.log("\n=== 3. Testing Database Insert & Deduplication ===");
   // Clean up any test bookmark first
   await db.delete(bookmarks).where(eq(bookmarks.tweetId, parsedTweets[0].tweetId));
@@ -133,6 +190,10 @@ The tweet is about React 19 and Next.js. So it must be dev-tools.
   assert(rawScript.includes("MINDMARK_IMPORT_DATA"), "Bridge DATA event missing in raw script");
   assert(rawScript.includes("MINDMARK_IMPORT_RESULT"), "Bridge RESULT event missing in raw script");
   assert(rawScript.includes("/import?bridge=1"), "Bridge URL missing in raw script");
+  assert(rawScript.includes("fullTextCache"), "fullTextCache missing in raw script");
+  assert(rawScript.includes("extractFullTextFromTweetObj"), "extractFullTextFromTweetObj missing in raw script");
+  assert(rawScript.includes("extractFromReactFiber"), "extractFromReactFiber missing in raw script");
+  assert(rawScript.includes("extractCleanDomText"), "extractCleanDomText missing in raw script");
 
   const href = getBookmarkletHref(["12345"], {
     apiOrigin: "https://mindmark.yapaykit.com/",

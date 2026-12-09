@@ -1,7 +1,7 @@
 "use client";
 
-import { ExternalLink, Sparkles, Tag, AlertCircle, Trash2, CheckCircle2, Clock } from "lucide-react";
-import { useState } from "react";
+import { ExternalLink, Sparkles, Tag, AlertCircle, Trash2, CheckCircle2, Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 
 interface MediaItem {
   type: string;
@@ -41,6 +41,27 @@ export default function BookmarkCard({
   onAnalyze?: (id: string) => void;
 }) {
   const [analyzing, setAnalyzing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const textRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const checkTruncation = () => {
+      if (!expanded) {
+        setIsTruncated(el.scrollHeight > el.clientHeight + 1);
+      }
+    };
+
+    checkTruncation();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(checkTruncation);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [bookmark.text, expanded]);
 
   let mediaList: MediaItem[] = [];
   if (bookmark.media) {
@@ -115,9 +136,33 @@ export default function BookmarkCard({
         </div>
 
         {/* Tweet Text */}
-        <p className="text-sm text-zinc-300 whitespace-pre-line leading-relaxed mb-4 line-clamp-6">
+        <p
+          ref={textRef}
+          className={`text-sm text-zinc-300 whitespace-pre-line break-words leading-relaxed ${
+            !expanded ? "line-clamp-6" : ""
+          } ${isTruncated ? "mb-2" : "mb-4"}`}
+        >
           {bookmark.text}
         </p>
+
+        {isTruncated && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+          >
+            {expanded ? (
+              <>
+                Daha az göster <ChevronUp size={14} />
+              </>
+            ) : (
+              <>
+                Devamını gör <ChevronDown size={14} />
+              </>
+            )}
+          </button>
+        )}
 
         {/* Media Preview (if photos exist) */}
         {mediaList.length > 0 && (

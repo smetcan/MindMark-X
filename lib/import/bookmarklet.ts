@@ -32,11 +32,224 @@ export function buildBookmarkletScript(
   };
 
   const captured = new Map();
+  const fullTextCache = new Map();
   const knownIds = new Set(${idsJson});
   const isXHost = /(^|\\.)(x|twitter)\\.com$/i.test(location.hostname);
   let scrolling = false;
   let scrollInterval = null;
   let smartStopTriggered = false;
+
+  const expandEntityUrls = (text, urls) => {
+    if (!text || !Array.isArray(urls) || urls.length === 0) return text;
+    let out = text;
+    for (const u of urls) {
+      if (u && typeof u.url === "string" && u.url && typeof u.expanded_url === "string" && u.expanded_url) {
+        out = out.split(u.url).join(u.expanded_url);
+      }
+    }
+    return out;
+  };
+
+  const extractFullTextFromTweetObj = (rawObj) => {
+    const obj = (rawObj && rawObj.tweet) ? rawObj.tweet : rawObj;
+    if (!obj || typeof obj !== "object") return null;
+
+    const art = obj.article && obj.article.article_results && obj.article.article_results.result;
+    if (art && typeof art === "object") {
+      const parts = [];
+      if (typeof art.title === "string" && art.title.trim()) parts.push(art.title.trim());
+      const blocks = art.content_state && Array.isArray(art.content_state.blocks) ? art.content_state.blocks : null;
+      if (blocks && blocks.length > 0) {
+        for (const b of blocks) {
+          if (b && typeof b.text === "string" && b.text.trim()) parts.push(b.text.trim());
+        }
+      } else if (typeof art.preview_text === "string" && art.preview_text.trim()) {
+        parts.push(art.preview_text.trim());
+      }
+      const artText = parts.join("\\n\\n").trim();
+      if (artText) return { text: artText, isLongForm: true };
+    }
+
+    const nt = (obj.note_tweet && obj.note_tweet.note_tweet_results && obj.note_tweet.note_tweet_results.result) || obj.note_tweet;
+    if (nt && typeof nt.text === "string" && nt.text.trim()) {
+      const ntUrls = nt.entity_set && nt.entity_set.urls;
+      return { text: expandEntityUrls(nt.text.trim(), ntUrls), isLongForm: true };
+    }
+
+    const rawText = (obj.legacy && obj.legacy.full_text) || obj.full_text || obj.text;
+    if (typeof rawText === "string" && rawText.trim()) {
+      const stdUrls = (obj.legacy && obj.legacy.entities && obj.legacy.entities.urls) || (obj.entities && obj.entities.urls);
+      return { text: expandEntityUrls(rawText.trim(), stdUrls), isLongForm: false };
+    }
+
+    return null;
+  };
+
+  const indexGraphqlPayload = (root) => {
+    if (!root || typeof root !== "object") return;
+    const stack = [root];
+    const seen = new WeakSet();
+    let visited = 0;
+    while (stack.length > 0 && visited < 5000) {
+      const node = stack.pop();
+      if (!node || typeof node !== "object" || seen.has(node)) continue;
+      seen.add(node);
+      visited++;
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) {
+          if (node[i] && typeof node[i] === "object") stack.push(node[i]);
+        }
+        continue;
+      }
+      const rawId = node.rest_id || (node.legacy && node.legacy.id_str) || node.id_str;
+      if (rawId && /^\\d+$/.test(String(rawId))) {
+        const id = String(rawId);
+        const extracted = extractFullTextFromTweetObj(node);
+        if (extracted && extracted.text) {
+          const prev = fullTextCache.get(id);
+          if (!prev || extracted.text.length > prev.text.length || (extracted.isLongForm && !prev.isLongForm)) {
+            fullTextCache.set(id, extracted);
+          }
+          if (captured.has(id)) {
+            const existing = captured.get(id);
+            if (extracted.text.length > (existing.text || "").length) {
+              existing.text = extracted.text;
+            }
+          }
+        }
+      }
+      const keys = Object.keys(node);
+      for (let i = 0; i < keys.length; i++) {
+        const val = node[keys[i]];
+        if (val && typeof val === "object") stack.push(val);
+      }
+    }
+  };
+
+  const isGraphqlUrl = (url) => typeof url === "string" && (url.indexOf("/i/api/graphql/") !== -1 || url.indexOf("/graphql/") !== -1);
+  const origFetch = window.fetch;
+  const origXhrOpen = XMLHttpRequest.prototype.open;
+  const origXhrSend = XMLHttpRequest.prototype.send;
+
+  window.fetch = function (...args) {
+    const p = origFetch.apply(this, args);
+    try {
+      const req = args[0];
+      const url = typeof req === "string" ? req : (req && req.url ? req.url : "");
+      if (isGraphqlUrl(url)) {
+        p.then((res) => {
+          if (res && res.ok) {
+            res.clone().json().then(indexGraphqlPayload).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    return p;
+  };
+
+  XMLHttpRequest.prototype.open = function (method, url) {
+    try { this.__x_bm_url = typeof url === "string" ? url : ""; } catch (e) {}
+    return origXhrOpen.apply(this, arguments);
+  };
+
+  XMLHttpRequest.prototype.send = function () {
+    try {
+      if (isGraphqlUrl(this.__x_bm_url)) {
+        this.addEventListener("load", function () {
+          try {
+            if (typeof this.responseText === "string" && this.responseText) {
+              indexGraphqlPayload(JSON.parse(this.responseText));
+            }
+          } catch (e) {}
+        });
+      }
+    } catch (e) {}
+    return origXhrSend.apply(this, arguments);
+  };
+
+  const getFiberFromEl = (el) => {
+    if (!el) return null;
+    const keys = Object.keys(el);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf("__reactFiber$") === 0 || keys[i].indexOf("__reactInternalInstance$") === 0) {
+        return el[keys[i]];
+      }
+    }
+    return null;
+  };
+
+  const extractFromReactFiber = (article, targetTweetId) => {
+    const textEl = article.querySelector("[data-testid='tweetText']");
+    let fiber = getFiberFromEl(article) || getFiberFromEl(textEl);
+    let best = null;
+    let steps = 0;
+    while (fiber && steps < 35) {
+      steps++;
+      const candidates = [fiber.memoizedProps, fiber.pendingProps];
+      for (let c = 0; c < candidates.length; c++) {
+        const rootProp = candidates[c];
+        if (!rootProp || typeof rootProp !== "object") continue;
+        const queue = [{ obj: rootProp, depth: 0 }];
+        const seen = new WeakSet();
+        let visited = 0;
+        while (queue.length > 0 && visited < 120) {
+          const cur = queue.shift();
+          const obj = cur.obj;
+          if (!obj || typeof obj !== "object" || seen.has(obj)) continue;
+          seen.add(obj);
+          visited++;
+          const candidateObj = (obj.tweet_results && obj.tweet_results.result) ? obj.tweet_results.result : obj;
+          const cid = candidateObj && (candidateObj.rest_id || (candidateObj.legacy && candidateObj.legacy.id_str) || candidateObj.id_str || candidateObj.id);
+          if (cid && String(cid) === targetTweetId) {
+            const extracted = extractFullTextFromTweetObj(candidateObj);
+            if (extracted && extracted.text && (!best || extracted.text.length > best.text.length)) {
+              best = extracted;
+            }
+          }
+          if (cur.depth >= 5) continue;
+          if (Array.isArray(obj)) {
+            for (let i = 0; i < obj.length && i < 20; i++) {
+              if (obj[i] && typeof obj[i] === "object") queue.push({ obj: obj[i], depth: cur.depth + 1 });
+            }
+          } else {
+            const keys = Object.keys(obj);
+            for (let i = 0; i < keys.length && i < 25; i++) {
+              const k = keys[i];
+              if (k === "children" || k === "_owner" || k === "return") continue;
+              const val = obj[k];
+              if (val && typeof val === "object") queue.push({ obj: val, depth: cur.depth + 1 });
+            }
+          }
+        }
+      }
+      fiber = fiber.return;
+    }
+    return best;
+  };
+
+  const extractCleanDomText = (el) => {
+    if (!el) return "";
+    try {
+      const walk = (node) => {
+        if (!node) return "";
+        if (node.nodeType === 3) return node.nodeValue || "";
+        if (node.nodeType !== 1) return "";
+        const tag = node.tagName ? node.tagName.toUpperCase() : "";
+        if (tag === "BR") return "\\n";
+        if (tag === "IMG") return node.getAttribute("alt") || "";
+        if (tag === "A") return (node.textContent || "").replace(/\\r?\\n/g, "");
+        let out = "";
+        const children = node.childNodes;
+        for (let i = 0; i < children.length; i++) {
+          out += walk(children[i]);
+        }
+        return out;
+      };
+      const res = walk(el).trim();
+      if (res) return res;
+    } catch (e) {}
+    return (el.innerText || "").trim();
+  };
 
   // Load known IDs from localStorage cache on x.com
   try {
@@ -143,6 +356,9 @@ export function buildBookmarkletScript(
   const cleanup = () => {
     if (scrollInterval) clearInterval(scrollInterval);
     window.removeEventListener("scroll", captureVisible);
+    window.fetch = origFetch;
+    XMLHttpRequest.prototype.open = origXhrOpen;
+    XMLHttpRequest.prototype.send = origXhrSend;
     panel.remove();
     window.__X_BM_LOADED = false;
   };
@@ -222,10 +438,28 @@ export function buildBookmarkletScript(
           return;
         }
 
-        if (captured.has(tweetId)) continue;
-
         const textEl = article.querySelector("[data-testid='tweetText']") || article.querySelector("div[lang]");
-        const text = textEl ? textEl.innerText.trim() : "";
+        const domText = textEl ? extractCleanDomText(textEl) : "";
+        const cached = fullTextCache.get(tweetId);
+        const fiberRes = extractFromReactFiber(article, tweetId);
+        let structured = null;
+        if (cached && fiberRes) {
+          structured = fiberRes.text.length >= cached.text.length ? fiberRes : cached;
+        } else {
+          structured = cached || fiberRes;
+        }
+        const hasShowMore = Boolean(article.querySelector("[data-testid='tweet-text-show-more-link']"));
+        const text = (structured && structured.text && (structured.isLongForm || hasShowMore || structured.text.length > domText.length + 15 || !domText))
+          ? structured.text
+          : domText;
+
+        if (captured.has(tweetId)) {
+          const prevItem = captured.get(tweetId);
+          if (text && text.length > (prevItem.text || "").length) {
+            prevItem.text = text;
+          }
+          continue;
+        }
 
         const userEl = article.querySelector("[data-testid='User-Name']");
         let authorName = "Unknown";
@@ -357,8 +591,12 @@ export function buildBookmarkletScript(
           if (msg.ok) {
             syncCache();
             const importedCount = typeof msg.imported === "number" ? msg.imported : data.length;
+            const updatedCount = typeof msg.updated === "number" ? msg.updated : 0;
             const skippedCount = typeof msg.skipped === "number" ? msg.skipped : 0;
-            statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + skippedCount + " mükerrer atlandı) → " + apiOrigin;
+            const detailParts = [];
+            if (updatedCount > 0) detailParts.push(updatedCount + " güncellendi");
+            detailParts.push(skippedCount + " mükerrer atlandı");
+            statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + detailParts.join(", ") + ") → " + apiOrigin;
           } else {
             statusEl.innerHTML = "<span style='color: #f87171; font-weight: 700;'>❌ Aktarım hatası:</span> " + (msg.error || "Bilinmeyen hata");
           }
@@ -395,8 +633,12 @@ export function buildBookmarkletScript(
       if (res.ok) {
         syncCache();
         const importedCount = typeof resData.imported === "number" ? resData.imported : data.length;
+        const updatedCount = typeof resData.updated === "number" ? resData.updated : 0;
         const skippedCount = typeof resData.skipped === "number" ? resData.skipped : 0;
-        statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + skippedCount + " mükerrer atlandı) → " + apiOrigin;
+        const detailParts = [];
+        if (updatedCount > 0) detailParts.push(updatedCount + " güncellendi");
+        detailParts.push(skippedCount + " mükerrer atlandı");
+        statusEl.innerHTML = "<span style='color: #10b981; font-weight: 700;'>✅ " + importedCount + " yeni yer imi aktarıldı!</span><br/>(" + detailParts.join(", ") + ") → " + apiOrigin;
       } else if (res.status === 401 || res.status === 403) {
         statusEl.innerHTML = "<span style='color: #f87171; font-weight: 700;'>🔒 Yetkilendirme hatası (" + res.status + ")</span><br/>MindMark /import sayfasından geçerli Bearer token ile bookmarklet'i yenileyin.";
       } else {

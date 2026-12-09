@@ -4,7 +4,7 @@ import { bookmarks } from "@/lib/db/schema";
 import { parseTweetData } from "@/lib/import/parser";
 import { startPipeline } from "@/lib/ai/pipeline";
 
-import { desc } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { buildImportCorsHeaders, isAllowedImportOrigin } from "@/lib/import/cors";
 
 export const dynamic = "force-dynamic";
@@ -64,16 +64,52 @@ export async function POST(req: NextRequest) {
     }
 
     let imported = 0;
+    let updated = 0;
     let skipped = 0;
 
-    // Batch insert with onConflictDoNothing
+    // Batch insert with onConflictDoNothing and upgrade truncated existing texts
     const BATCH = 50;
     for (let i = 0; i < parsed.length; i += BATCH) {
       const chunk = parsed.slice(i, i + BATCH);
-      const res = await db.insert(bookmarks).values(chunk).onConflictDoNothing({ target: bookmarks.tweetId });
-      const insertedCount = res.rowsAffected || 0;
-      imported += insertedCount;
-      skipped += chunk.length - insertedCount;
+      const chunkIds = chunk.map((c) => c.tweetId);
+      const existingRows = await db
+        .select({ tweetId: bookmarks.tweetId, text: bookmarks.text })
+        .from(bookmarks)
+        .where(inArray(bookmarks.tweetId, chunkIds));
+
+      const existingMap = new Map<string, string>();
+      for (const row of existingRows) {
+        existingMap.set(row.tweetId, row.text);
+      }
+
+      const toInsert = [];
+      for (const item of chunk) {
+        const existingText = existingMap.get(item.tweetId);
+        if (existingText === undefined) {
+          toInsert.push(item);
+        } else if (
+          item.text.length > existingText.length &&
+          item.text !== "Media / Link Bookmark"
+        ) {
+          await db
+            .update(bookmarks)
+            .set({ text: item.text })
+            .where(eq(bookmarks.tweetId, item.tweetId));
+          updated++;
+        } else {
+          skipped++;
+        }
+      }
+
+      if (toInsert.length > 0) {
+        const res = await db
+          .insert(bookmarks)
+          .values(toInsert)
+          .onConflictDoNothing({ target: bookmarks.tweetId });
+        const insertedCount = res.rowsAffected || 0;
+        imported += insertedCount;
+        skipped += toInsert.length - insertedCount;
+      }
     }
 
     const { searchParams } = new URL(req.url);
@@ -85,6 +121,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         imported,
+        updated,
         skipped,
         total: parsed.length,
       },

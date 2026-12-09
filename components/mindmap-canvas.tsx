@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -14,13 +14,83 @@ import {
   BackgroundVariant,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { X, ExternalLink, Sparkles } from "lucide-react";
+import { X, ExternalLink, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
 import { BookmarkData } from "./bookmark-card";
 
 interface Category {
   id: string;
   name: string;
   color: string;
+}
+
+function DrawerBookmarkItem({ bm }: { bm: BookmarkData }) {
+  const [expanded, setExpanded] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const textRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const checkTruncation = () => {
+      if (!expanded) {
+        setIsTruncated(el.scrollHeight > el.clientHeight + 1);
+      }
+    };
+
+    checkTruncation();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(checkTruncation);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [bm.text, expanded]);
+
+  return (
+    <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 hover:border-zinc-700 transition-colors text-xs space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-zinc-200 truncate">{bm.authorName}</span>
+        <a
+          href={bm.tweetUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-500 hover:text-blue-400"
+        >
+          <ExternalLink size={13} />
+        </a>
+      </div>
+      <p
+        ref={textRef}
+        className={`text-zinc-400 whitespace-pre-line break-words ${!expanded ? "line-clamp-3" : ""}`}
+      >
+        {bm.text}
+      </p>
+      {isTruncated && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+        >
+          {expanded ? (
+            <>
+              Daha az göster <ChevronUp size={12} />
+            </>
+          ) : (
+            <>
+              Devamını gör <ChevronDown size={12} />
+            </>
+          )}
+        </button>
+      )}
+      {bm.summary && (
+        <div className="p-2 rounded-lg bg-blue-950/20 border border-blue-900/30 text-[11px] text-blue-200/90 flex items-start gap-1.5">
+          <Sparkles size={12} className="text-blue-400 shrink-0 mt-0.5" />
+          <span>{bm.summary}</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function MindmapCanvas({
@@ -249,29 +319,7 @@ export default function MindmapCanvas({
           {/* Drawer Content */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {drawerBookmarks.map((bm) => (
-              <div
-                key={bm.id}
-                className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 hover:border-zinc-700 transition-colors text-xs space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-zinc-200 truncate">{bm.authorName}</span>
-                  <a
-                    href={bm.tweetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-zinc-500 hover:text-blue-400"
-                  >
-                    <ExternalLink size={13} />
-                  </a>
-                </div>
-                <p className="text-zinc-400 whitespace-pre-line line-clamp-3">{bm.text}</p>
-                {bm.summary && (
-                  <div className="p-2 rounded-lg bg-blue-950/20 border border-blue-900/30 text-[11px] text-blue-200/90 flex items-start gap-1.5">
-                    <Sparkles size={12} className="text-blue-400 shrink-0 mt-0.5" />
-                    <span>{bm.summary}</span>
-                  </div>
-                )}
-              </div>
+              <DrawerBookmarkItem key={bm.id} bm={bm} />
             ))}
           </div>
         </div>

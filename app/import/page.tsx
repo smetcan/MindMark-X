@@ -9,7 +9,12 @@ export default function ImportPage() {
   const [activeTab, setActiveTab] = useState<"file" | "bookmarklet" | "console">("bookmarklet");
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadResult, setUploadResult] = useState<{ imported: number; skipped: number; total: number } | null>(null);
+  const [uploadResult, setUploadResult] = useState<{
+    imported: number;
+    updated?: number;
+    skipped: number;
+    total: number;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [bmCopied, setBmCopied] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>([]);
@@ -110,13 +115,15 @@ export default function ImportPage() {
         setUploadResult(resJson);
         fetchRecentIds();
         setBridgeStatus("done");
+        const updatedPart = resJson.updated ? `, ${resJson.updated} güncellendi` : "";
         setBridgeMessage(
-          `${resJson.imported} yeni yer imi aktarıldı (${resJson.skipped} mükerrer atlandı).`
+          `${resJson.imported} yeni yer imi aktarıldı (${resJson.skipped} mükerrer atlandı${updatedPart}).`
         );
         replyToOpener({
           type: "MINDMARK_IMPORT_RESULT",
           ok: true,
           imported: resJson.imported,
+          updated: resJson.updated,
           skipped: resJson.skipped,
           total: resJson.total,
         });
@@ -434,7 +441,8 @@ export default function ImportPage() {
                 <div>
                   <h4 className="font-semibold text-zinc-100 text-sm">İçe Aktarma Başarılı!</h4>
                   <p className="text-xs text-emerald-300/80 mt-0.5">
-                    {uploadResult.imported} yeni yer imi eklendi. ({uploadResult.skipped} mükerrer atlandı).
+                    {uploadResult.imported} yeni yer imi eklendi
+                    {uploadResult.updated ? `, ${uploadResult.updated} güncellendi` : ""}. ({uploadResult.skipped} mükerrer atlandı).
                   </p>
                 </div>
               </div>
