@@ -181,13 +181,12 @@ Commands MUST come from repository configuration. Never invent them.
 
 ## 7. UI / UX Conventions
 
-- **Design System:** Custom modern dark theme dashboard styled with Tailwind CSS v4.
-- **Component Library:** Tailwind CSS v4 utility classes + Lucide Icons (`lucide-react`).
-- **Typography:** System UI font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`).
-- **Color Tokens:** Background: `#09090b` (`zinc-950`), Card: `#18181b` (`zinc-900`), Border: `#27272a` (`zinc-800`), Foreground: `#f4f4f5` (`zinc-100`), Primary Accent: `#3b82f6` (blue-500), Success: `#10b981` (emerald-500), Danger: `#ef4444` (red-500).
-- **Spacing:** Standard Tailwind 4px grid (`gap-3`, `p-5`, `p-6`, `p-8`).
-- **Responsive Rules:** Mobile-first responsive layouts with Tailwind breakpoints (`sm:`, `md:`, `lg:`), flex-wrapping and sidebar drawer.
-- **Accessibility:** Semantic HTML elements, high contrast text on dark zinc backgrounds, visible focus and active states, clear category color pills.
+- **Design System:** YapayKit Tasarım Sistemi (`DESIGN.md` — Precision Command + İsviçre Tablo Disiplini) styled with Tailwind CSS v4 (`@custom-variant dark (&:where(.dark, .dark *));`).
+- **Multi-Theme & UI Scale:** 6 curated themes (`light`, `warm-paper`, `slate-night`, `nordic-blue`, `deep-emerald`, `obsidian` default) + `system` via `html[data-theme="..."]` CSS overrides (`lib/themes.ts`, `app/globals.css`), 5-step root UI scale (`85%`–`120%`), and FOUC-prevention inline `<head>` script using `mindmark-theme`, `mindmark-ui-scale-index`, `mindmark-sidebar-collapsed`, and `mindmark-home-view-mode` storage keys.
+- **Component Library & Primitives:** Tailwind CSS v4 utility classes, Lucide Icons (`lucide-react`, `strokeWidth={1.5}`), core primitives in `components/ui/primitives.tsx` (`PageHeader`, `SectionPanel`, `StatusDot`, `Kbd`, `IdCopyButton`), native `<dialog>` modals (`components/dialog-provider.tsx`), and segmented Kartlar / Tablo view switcher (`components/bookmark-table.tsx`, `components/bookmark-card.tsx`).
+- **Typography:** `Inter` (`--font-sans`) and `JetBrains Mono` (`--font-mono`, `tabular-nums` for metrics/dates/IDs) loaded via Google Fonts `<link>` in `app/layout.tsx`.
+- **Navigation & Responsive Rules:** Collapsible desktop sidebar (`Ctrl+B` / `Cmd+B`, `16rem` ↔ `4.5rem`) with `← YapayKit` return link, mobile top bar, and fixed mobile `BottomNav` (`components/bottom-nav.tsx`).
+- **Anti-Slop Constraints:** Zero Unicode emojis in UI chrome (`app/`, `components/`), zero `bg-gradient-*` classes, zero `animate-pulse`, zero hover/active `scale-*` transforms or colored glow shadows, and monochrome high-contrast primary CTAs (`bg-slate-900 dark:bg-zinc-100`).
 
 Do not change an established design system without the approval required by `UNIVERSAL_RULES.md`.
 
@@ -250,12 +249,16 @@ May add project requirements; may not weaken universal branch/merge rules.
 
 | Purpose | Path | Source / Notes |
 | --- | --- | --- |
-| Root Layout | `app/layout.tsx` | Base HTML, dark theme setup, persistent Sidebar |
-| Dashboard Page | `app/page.tsx` | Main bookmark grid, real-time search and filters |
-| Mindmap Page | `app/mindmap/page.tsx` | Interactive React Flow mindmap canvas |
-| Pipeline Page | `app/pipeline/page.tsx` | AI batch categorization and progress monitor |
-| Import Page | `app/import/page.tsx` | File upload dropzone, bookmarklet instructions, console script |
-| Settings Page | `app/settings/page.tsx` | AI credentials and category schema management |
+| Root Layout | `app/layout.tsx` | Base HTML, Google Fonts (`Inter`, `JetBrains Mono`), FOUC script, Providers & AppShell |
+| App Shell & Nav | `components/app-shell.tsx`, `components/sidebar.tsx`, `components/bottom-nav.tsx` | Collapsible desktop sidebar (`Ctrl+B`), mobile header & fixed bottom navigation |
+| Theme & UI Contexts | `lib/themes.ts`, `context/ThemeContext.tsx`, `context/FontSizeContext.tsx`, `context/SidebarContext.tsx` | 6-theme + system catalog, 5-step UI scale, sidebar state via `useSyncExternalStore` |
+| UI Primitives & Pickers | `components/ui/primitives.tsx`, `components/theme-picker.tsx`, `components/dialog-provider.tsx` | `PageHeader`, `SectionPanel`, `StatusDot`, `Kbd`, `IdCopyButton`, theme/scale popover & native `<dialog>` modals |
+| Dashboard Page | `app/page.tsx` | KPI strip, search/filter bar, Kartlar & İsviçre Tablo segmented view |
+| Bookmark Views | `components/bookmark-card.tsx`, `components/bookmark-filter.tsx`, `components/bookmark-table.tsx` | Hairline cards, expandable Swiss table rows, filter & segmented toggle |
+| Mindmap Page | `app/mindmap/page.tsx`, `components/mindmap-canvas.tsx` | Multi-theme React Flow mindmap canvas & `ESC`-closable side drawer |
+| Pipeline Page | `app/pipeline/page.tsx` | AI batch categorization, hairline KPI counters & Obsidian sync |
+| Import Page | `app/import/page.tsx` | Segmented import tabs (Bookmarklet, File/Clipboard, Console script) |
+| Settings Page | `app/settings/page.tsx` | `SectionPanel`-structured AI providers, categories, Obsidian & reset controls |
 | Bookmarks API | `app/api/bookmarks/route.ts` | GET (filtering/search/pagination), DELETE (item or bulk) |
 | Bookmarklet Config API | `app/api/bookmarklet-config/route.ts` | GET (returns public origin & SSO-gated `MINDMARK_IMPORT_TOKEN`) |
 | Import API | `app/api/import/route.ts` | POST (batch ingest with deduplication on tweetId), GET (recent IDs for incremental sync), OPTIONS (allowlist CORS) |

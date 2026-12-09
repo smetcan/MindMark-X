@@ -1,10 +1,32 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Upload, FileJson, CheckCircle2, Bookmark, Copy, Check, ArrowRight, ExternalLink, ClipboardPaste, Eye, EyeOff, KeyRound, AlertTriangle, Loader2 } from "lucide-react";
-import { buildBookmarkletScript, getBookmarkletHref, DEFAULT_PRODUCTION_ORIGIN } from "@/lib/import/bookmarklet";
+import { useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bookmark,
+  Check,
+  CheckCircle2,
+  ClipboardPaste,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileJson,
+  Info,
+  KeyRound,
+  Loader2,
+  Terminal,
+  Upload,
+} from "lucide-react";
+import {
+  DEFAULT_PRODUCTION_ORIGIN,
+  buildBookmarkletScript,
+  getBookmarkletHref,
+} from "@/lib/import/bookmarklet";
 import Link from "next/link";
 import { useDialog } from "@/components/dialog-provider";
+import { Kbd, PageHeader, SectionPanel, StatusDot } from "@/components/ui/primitives";
 
 export default function ImportPage() {
   const { showAlert } = useDialog();
@@ -24,7 +46,9 @@ export default function ImportPage() {
   const [importToken, setImportToken] = useState<string>("");
   const [hasServerToken, setHasServerToken] = useState<boolean>(false);
   const [showToken, setShowToken] = useState<boolean>(false);
-  const [bridgeStatus, setBridgeStatus] = useState<"idle" | "waiting" | "importing" | "done" | "error">("idle");
+  const [bridgeStatus, setBridgeStatus] = useState<
+    "idle" | "waiting" | "importing" | "done" | "error"
+  >("idle");
   const [bridgeMessage, setBridgeMessage] = useState<string>("");
   const [isBridgePopup, setIsBridgePopup] = useState<boolean>(false);
 
@@ -39,7 +63,9 @@ export default function ImportPage() {
           setRecentIds(data.recentIds);
         }
       }
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   };
 
   const fetchBookmarkletConfig = async () => {
@@ -57,12 +83,14 @@ export default function ImportPage() {
         }
         setHasServerToken(Boolean(data.hasServerToken));
       }
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   };
 
   useEffect(() => {
-    fetchRecentIds();
-    fetchBookmarkletConfig();
+    void fetchRecentIds();
+    void fetchBookmarkletConfig();
   }, []);
 
   useEffect(() => {
@@ -90,7 +118,9 @@ export default function ImportPage() {
         try {
           const targetWindow = event.source as Window | null;
           targetWindow?.postMessage(result, event.origin);
-        } catch {}
+        } catch {
+          /* ignore */
+        }
       };
 
       try {
@@ -115,7 +145,7 @@ export default function ImportPage() {
         }
 
         setUploadResult(resJson);
-        fetchRecentIds();
+        void fetchRecentIds();
         setBridgeStatus("done");
         const updatedPart = resJson.updated ? `, ${resJson.updated} güncellendi` : "";
         setBridgeMessage(
@@ -150,12 +180,16 @@ export default function ImportPage() {
       setBridgeMessage("X.com bookmarklet bağlantısı bekleniyor...");
       try {
         window.opener.postMessage({ type: "MINDMARK_BRIDGE_READY" }, "*");
-      } catch {}
+      } catch {
+        /* ignore */
+      }
       retryTimer = setTimeout(() => {
         if (!receivedPayload && window.opener) {
           try {
             window.opener.postMessage({ type: "MINDMARK_BRIDGE_READY" }, "*");
-          } catch {}
+          } catch {
+            /* ignore */
+          }
         }
       }, 400);
     }
@@ -188,7 +222,7 @@ export default function ImportPage() {
 
     try {
       const text = await file.text();
-      let data: any;
+      let data: unknown;
 
       // Handle Twitter archive format which starts with window.YTD.like.part0 = [ ... ]
       if (text.includes("window.YTD")) {
@@ -217,12 +251,14 @@ export default function ImportPage() {
         });
       } else {
         setUploadResult(resJson);
-        fetchRecentIds();
+        void fetchRecentIds();
       }
     } catch (err) {
       await showAlert({
         title: "Dosya Okuma Hatası",
-        message: "Dosya okuma veya JSON parse hatası: " + (err instanceof Error ? err.message : String(err)),
+        message:
+          "Dosya okuma veya JSON parse hatası: " +
+          (err instanceof Error ? err.message : String(err)),
         variant: "error",
       });
     } finally {
@@ -239,19 +275,21 @@ export default function ImportPage() {
       if (!text || !text.trim()) {
         await showAlert({
           title: "Pano Boş",
-          message: "Panoda kopyalanmış veri bulunamadı! Lütfen X üzerinde bookmarklet'ten '📋 Kopyala' butonuna basın.",
+          message:
+            "Panoda kopyalanmış veri bulunamadı. Lütfen X üzerinde bookmarklet panelinden 'Kopyala' butonuna basın.",
           variant: "warning",
         });
         return;
       }
 
-      let data: any;
+      let data: unknown;
       try {
         data = JSON.parse(text);
       } catch {
         await showAlert({
           title: "Geçersiz Format",
-          message: "Panodaki içerik geçerli bir tweet JSON listesi değil. Lütfen bookmarklet'ten '📋 Kopyala' butonunu kullandığınızdan emin olun.",
+          message:
+            "Panodaki içerik geçerli bir tweet JSON listesi değil. Lütfen bookmarklet panelinden 'Kopyala' butonunu kullandığınızdan emin olun.",
           variant: "warning",
         });
         return;
@@ -272,12 +310,13 @@ export default function ImportPage() {
         });
       } else {
         setUploadResult(resJson);
-        fetchRecentIds();
+        void fetchRecentIds();
       }
     } catch (err) {
       await showAlert({
         title: "Pano Hatası",
-        message: "Panodan okuma hatası: " + (err instanceof Error ? err.message : String(err)),
+        message:
+          "Panodan okuma hatası: " + (err instanceof Error ? err.message : String(err)),
         variant: "error",
       });
     } finally {
@@ -292,46 +331,49 @@ export default function ImportPage() {
   };
 
   return (
-    <div className="p-8 max-w-4xl mx-auto w-full">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2.5">
-          <Upload className="text-blue-500" size={26} />
-          Yer İmlerini İçe Aktar
-        </h1>
-        <p className="text-sm text-zinc-400 mt-1">
-          X (Twitter) yer imlerinizi dosya yükleyerek, panodan yapıştırarak veya tarayıcı bookmarklet ile uygulamaya aktarın.
-        </p>
-      </div>
+    <div className="p-5 sm:p-8 max-w-5xl mx-auto w-full space-y-6">
+      <PageHeader
+        title="İçe Aktar"
+        description="X (Twitter) yer imlerinizi dosya yükleyerek, panodan yapıştırarak veya tarayıcı bookmarklet ile uygulamaya aktarın."
+      />
 
       {/* postMessage Bridge Status Banner */}
       {bridgeStatus !== "idle" && (
         <div
-          className={`mb-6 p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
+          className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
             bridgeStatus === "done"
-              ? "bg-emerald-950/30 border-emerald-800/60 text-emerald-200"
+              ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/60 text-emerald-900 dark:text-emerald-200"
               : bridgeStatus === "error"
-              ? "bg-red-950/30 border-red-800/60 text-red-200"
-              : "bg-indigo-950/30 border-indigo-800/60 text-indigo-200"
+              ? "bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200"
+              : "bg-white dark:bg-zinc-900/70 border-slate-200/80 dark:border-zinc-800 text-slate-900 dark:text-zinc-100"
           }`}
         >
           <div className="flex items-center gap-3">
             {bridgeStatus === "done" ? (
-              <CheckCircle2 size={20} className="text-emerald-400 shrink-0" />
+              <CheckCircle2
+                className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                strokeWidth={1.5}
+              />
             ) : bridgeStatus === "error" ? (
-              <AlertTriangle size={20} className="text-red-400 shrink-0" />
+              <AlertTriangle
+                className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0"
+                strokeWidth={1.5}
+              />
             ) : (
-              <Loader2 size={20} className="text-indigo-400 animate-spin shrink-0" />
+              <Loader2
+                className="h-4 w-4 text-slate-500 dark:text-zinc-400 animate-spin shrink-0"
+                strokeWidth={1.5}
+              />
             )}
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-[13px] font-medium">
                 {bridgeStatus === "done"
                   ? "X.com Köprü Aktarımı Tamamlandı"
                   : bridgeStatus === "error"
                   ? "X.com Köprü Aktarım Hatası"
                   : "X.com Doğrudan Aktarım Köprüsü"}
               </p>
-              <p className="text-xs opacity-85 mt-0.5">{bridgeMessage}</p>
+              <p className="text-xs opacity-80 mt-0.5">{bridgeMessage}</p>
             </div>
           </div>
 
@@ -339,16 +381,17 @@ export default function ImportPage() {
             {bridgeStatus === "done" && (
               <Link
                 href="/pipeline"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors"
               >
-                Şimdi Analiz Et <ArrowRight size={13} />
+                <span>Şimdi Analiz Et</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Link>
             )}
             {isBridgePopup && (
               <button
                 type="button"
                 onClick={() => window.close()}
-                className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-lg text-xs font-medium transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
               >
                 Pencereyi Kapat
               </button>
@@ -357,48 +400,61 @@ export default function ImportPage() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex border-b border-zinc-800 gap-6 mb-8">
+      {/* Segmented Tabs */}
+      <div
+        role="tablist"
+        aria-label="İçe aktarma yöntemleri"
+        className="inline-flex flex-wrap items-center rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100/80 dark:bg-zinc-950 p-0.5"
+      >
         <button
-          onClick={() => setActiveTab("file")}
-          className={`pb-3 text-sm font-medium transition-all relative ${
-            activeTab === "file" ? "text-blue-400" : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          📁 Dosya Yükleme / Pano
-          {activeTab === "file" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full" />
-          )}
-        </button>
-
-        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "bookmarklet"}
           onClick={() => setActiveTab("bookmarklet")}
-          className={`pb-3 text-sm font-medium transition-all relative ${
-            activeTab === "bookmarklet" ? "text-blue-400" : "text-zinc-400 hover:text-zinc-200"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === "bookmarklet"
+              ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs"
+              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
           }`}
         >
-          🔖 Tarayıcı Butonu (Bookmarklet)
-          {activeTab === "bookmarklet" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full" />
-          )}
+          <Bookmark className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <span>Tarayıcı Butonu (Bookmarklet)</span>
         </button>
 
         <button
-          onClick={() => setActiveTab("console")}
-          className={`pb-3 text-sm font-medium transition-all relative ${
-            activeTab === "console" ? "text-blue-400" : "text-zinc-400 hover:text-zinc-200"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "file"}
+          onClick={() => setActiveTab("file")}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === "file"
+              ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs"
+              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
           }`}
         >
-          💻 Konsol Betiği
-          {activeTab === "console" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full" />
-          )}
+          <FileJson className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <span>Dosya Yükleme / Pano</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "console"}
+          onClick={() => setActiveTab("console")}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === "console"
+              ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs"
+              : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          <Terminal className="h-3.5 w-3.5" strokeWidth={1.5} />
+          <span>Konsol Betiği</span>
         </button>
       </div>
 
       {/* Tab 1: File Dropzone & Clipboard Paste */}
       {activeTab === "file" && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -409,12 +465,12 @@ export default function ImportPage() {
               e.preventDefault();
               setDragOver(false);
               const file = e.dataTransfer.files[0];
-              if (file) handleFileUpload(file);
+              if (file) void handleFileUpload(file);
             }}
-            className={`border-2 border-dashed rounded-2xl p-10 text-center transition-all ${
+            className={`border border-dashed rounded-xl p-10 text-center transition-colors ${
               dragOver
-                ? "border-blue-500 bg-blue-500/10"
-                : "border-zinc-800 hover:border-zinc-700 bg-zinc-900/40"
+                ? "border-slate-900 dark:border-zinc-200 bg-slate-100/80 dark:bg-zinc-900"
+                : "border-slate-300 dark:border-zinc-800 hover:border-slate-400 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900/50"
             }`}
           >
             <input
@@ -424,60 +480,79 @@ export default function ImportPage() {
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) handleFileUpload(file);
+                if (file) void handleFileUpload(file);
               }}
             />
 
-            <div className="w-14 h-14 rounded-2xl bg-zinc-800 flex items-center justify-center mx-auto mb-4 text-zinc-300 shadow-inner">
-              <FileJson size={28} />
+            <div className="w-10 h-10 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex items-center justify-center mx-auto mb-3 text-slate-500 dark:text-zinc-400">
+              <FileJson className="h-5 w-5" strokeWidth={1.5} />
             </div>
 
-            <h3 className="text-base font-semibold text-zinc-200 mb-1">
+            <h3 className="text-sm font-medium text-slate-900 dark:text-zinc-100 mb-1">
               Dosyanızı buraya sürükleyin veya panodan yapıştırın
             </h3>
-            <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-6">
-              Bookmarklet çıktısı, Siftly <code>bookmarks.json</code> veya Twitter Arşiv (<code>bookmarks.js</code> / <code>like.js</code>) formatları desteklenir.
+            <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto mb-6 leading-relaxed">
+              Bookmarklet çıktısı, Siftly{" "}
+              <code className="font-mono text-[11px] text-slate-700 dark:text-zinc-300">
+                bookmarks.json
+              </code>{" "}
+              veya Twitter Arşiv (
+              <code className="font-mono text-[11px] text-slate-700 dark:text-zinc-300">
+                bookmarks.js
+              </code>{" "}
+              /{" "}
+              <code className="font-mono text-[11px] text-slate-700 dark:text-zinc-300">
+                like.js
+              </code>
+              ) formatları desteklenir.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <label
                 htmlFor="file-input"
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs font-medium cursor-pointer transition-colors shadow"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium cursor-pointer transition-colors"
               >
-                {uploading ? "İçe Aktarılıyor..." : "Dosya Seç (.json, .js)"}
+                <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>{uploading ? "İçe Aktarılıyor..." : "Dosya Seç (.json, .js)"}</span>
               </label>
 
               <button
                 type="button"
                 onClick={handlePasteFromClipboard}
                 disabled={uploading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-xl text-xs font-medium cursor-pointer transition-colors shadow"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium cursor-pointer transition-colors disabled:opacity-50"
               >
-                <ClipboardPaste size={14} />
-                {uploading ? "İçe Aktarılıyor..." : "📋 Panodan Yapıştır & Aktar"}
+                <ClipboardPaste className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>{uploading ? "İçe Aktarılıyor..." : "Panodan Yapıştır & Aktar"}</span>
               </button>
             </div>
           </div>
 
-          {/* Success card */}
           {uploadResult && (
-            <div className="p-5 rounded-2xl bg-emerald-950/20 border border-emerald-900/40 flex items-center justify-between">
+            <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/20 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <CheckCircle2 size={24} className="text-emerald-400 shrink-0" />
+                <CheckCircle2
+                  className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  strokeWidth={1.5}
+                />
                 <div>
-                  <h4 className="font-semibold text-zinc-100 text-sm">İçe Aktarma Başarılı!</h4>
-                  <p className="text-xs text-emerald-300/80 mt-0.5">
+                  <h4 className="font-medium text-slate-900 dark:text-zinc-100 text-[13px]">
+                    İçe Aktarma Başarılı
+                  </h4>
+                  <p className="text-xs text-emerald-800 dark:text-emerald-200/90 mt-0.5 tabular-nums">
                     {uploadResult.imported} yeni yer imi eklendi
-                    {uploadResult.updated ? `, ${uploadResult.updated} güncellendi` : ""}. ({uploadResult.skipped} mükerrer atlandı).
+                    {uploadResult.updated ? `, ${uploadResult.updated} güncellendi` : ""}. (
+                    {uploadResult.skipped} mükerrer atlandı).
                   </p>
                 </div>
               </div>
 
               <Link
                 href="/pipeline"
-                className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors"
               >
-                Şimdi Analiz Et <ArrowRight size={14} />
+                <span>Şimdi Analiz Et</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Link>
             </div>
           )}
@@ -486,222 +561,308 @@ export default function ImportPage() {
 
       {/* Tab 2: Bookmarklet */}
       {activeTab === "bookmarklet" && (
-        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
-          <div>
-            <h3 className="text-base font-semibold text-zinc-100 mb-1">Tek Tıkla Yeni Yer İmlerini Çekin</h3>
-            <p className="text-xs text-zinc-400">
-              Bu mini aracı tarayıcınızın yer imleri çubuğuna ekleyin. X yer imleri sayfasında çalıştırdığınızda eski tweete gelene kadar kaydırıp otomatik durur.
-            </p>
-          </div>
-
-          {/* Production Origin & Bearer Token Configuration */}
-          <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/80 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-                <KeyRound size={14} className="text-indigo-400" />
-                Prodüksiyon Origin & Bearer Token
-              </span>
-              <span
-                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
-                  hasServerToken
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
-                }`}
-              >
-                {hasServerToken ? "Sunucudan yüklendi" : "Manuel / Opsiyonel"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="bm-origin" className="text-[11px] text-zinc-400">
-                    Hedef MindMark Origin
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setApiOrigin(DEFAULT_PRODUCTION_ORIGIN)}
-                      className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors"
-                    >
-                      Prod
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (typeof window !== "undefined") {
-                          setApiOrigin(window.location.origin);
-                        }
-                      }}
-                      className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors"
-                    >
-                      Mevcut Origin
-                    </button>
-                  </div>
-                </div>
-                <input
-                  id="bm-origin"
-                  type="url"
-                  value={apiOrigin}
-                  onChange={(e) => setApiOrigin(e.target.value)}
-                  placeholder="https://mindmark.yapaykit.com"
-                  className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+        <SectionPanel
+          title="Tek Tıkla Yeni Yer İmlerini Çekin"
+          subtitle="Tarayıcınızın yer imleri çubuğuna ekleyin; eski tweete gelene kadar kaydırıp otomatik durur."
+          icon={
+            <Bookmark className="h-4 w-4 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />
+          }
+        >
+          <div className="p-4 sm:p-5 space-y-5">
+            {/* Production Origin & Bearer Token Configuration */}
+            <div className="p-4 rounded-lg bg-slate-50/80 dark:bg-zinc-950/60 border border-slate-200/80 dark:border-zinc-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-900 dark:text-zinc-100 inline-flex items-center gap-1.5">
+                  <KeyRound
+                    className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500"
+                    strokeWidth={1.5}
+                  />
+                  <span>Prodüksiyon Origin &amp; Bearer Token</span>
+                </span>
+                <StatusDot
+                  tone={hasServerToken ? "emerald" : "neutral"}
+                  label={hasServerToken ? "Sunucudan yüklendi" : "Manuel / Opsiyonel"}
+                  className="text-[11px]"
                 />
               </div>
 
-              <div>
-                <label htmlFor="bm-token" className="block text-[11px] text-zinc-400 mb-1">
-                  Bearer Token (MINDMARK_IMPORT_TOKEN)
-                </label>
-                <div className="relative">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="bm-origin"
+                      className="text-[11px] text-slate-500 dark:text-zinc-400"
+                    >
+                      Hedef MindMark Origin
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setApiOrigin(DEFAULT_PRODUCTION_ORIGIN)}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 transition-colors cursor-pointer"
+                      >
+                        Prod
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof window !== "undefined") {
+                            setApiOrigin(window.location.origin);
+                          }
+                        }}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 transition-colors cursor-pointer"
+                      >
+                        Mevcut Origin
+                      </button>
+                    </div>
+                  </div>
                   <input
-                    id="bm-token"
-                    type={showToken ? "text" : "password"}
-                    value={importToken}
-                    onChange={(e) => setImportToken(e.target.value)}
-                    placeholder="MINDMARK_IMPORT_TOKEN"
-                    className="w-full pl-3 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                    id="bm-origin"
+                    type="url"
+                    value={apiOrigin}
+                    onChange={(e) => setApiOrigin(e.target.value)}
+                    placeholder="https://mindmark.yapaykit.com"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowToken((prev) => !prev)}
-                    aria-label={showToken ? "Tokeni gizle" : "Tokeni göster"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="bm-token"
+                    className="block text-[11px] text-slate-500 dark:text-zinc-400 mb-1"
                   >
-                    {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
+                    Bearer Token (MINDMARK_IMPORT_TOKEN)
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="bm-token"
+                      type={showToken ? "text" : "password"}
+                      value={importToken}
+                      onChange={(e) => setImportToken(e.target.value)}
+                      placeholder="MINDMARK_IMPORT_TOKEN"
+                      className="w-full pl-3 pr-9 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((prev) => !prev)}
+                      aria-label={showToken ? "Tokeni gizle" : "Tokeni göster"}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer"
+                    >
+                      {showToken ? (
+                        <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <p className="text-[11px] text-zinc-500">
-              Oluşturulan bookmarklet kişisel Bearer token&apos;ınızı içerir; başkalarıyla paylaşmayın.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Method A: Drag & Drop */}
-            <div className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col items-center justify-between text-center gap-3">
-              <div>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  Yöntem A: Sürükle & Bırak
-                </span>
-                <p className="text-xs text-zinc-400 mt-2">
-                  Aşağıdaki butonu tarayıcınızın <strong>Yer İmleri Çubuğuna</strong> sürükleyin:
-                </p>
-              </div>
-
-              <a
-                ref={(el) => {
-                  bookmarkletRef.current = el;
-                  if (el) el.setAttribute("href", bookmarkletHref);
-                }}
-                draggable={true}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void showAlert({
-                    title: "Yer İmleri Çubuğuna Sürükleyin",
-                    message:
-                      "Bu butona doğrudan tıklamak yerine, tarayıcınızın Yer İmleri (Favoriler) çubuğuna sürükleyip bırakın veya yanındaki 'Yer İmi Kodunu Kopyala' seçeneğini kullanın!",
-                    variant: "info",
-                  });
-                }}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/20 cursor-grab active:cursor-grabbing select-none transition-colors"
-              >
-                <Bookmark size={16} className="pointer-events-none" /> 🔖 X Bookmarks Aktar
-              </a>
-
-              <p className="text-[11px] text-zinc-500">
-                Yer İmleri Çubuğu görünmüyorsa: <kbd className="px-1.5 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-300">Ctrl + Shift + B</kbd>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Oluşturulan bookmarklet kişisel Bearer token&apos;ınızı içerir; başkalarıyla paylaşmayın.
               </p>
             </div>
 
-            {/* Method B: Manual Bookmark (Most reliable) */}
-            <div className="p-5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 flex flex-col items-center justify-between text-center gap-3">
-              <div>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Yöntem B: Kodu Kopyala (En Güvenilir)
-                </span>
-                <p className="text-xs text-zinc-400 mt-2">
-                  Tarayıcınız sürüklemeye izin vermiyorsa kodu kopyalayıp yer imi olarak kaydedin:
-                </p>
-              </div>
+            {/* Methods Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Method A: Drag & Drop */}
+              <div className="p-4 rounded-lg bg-slate-50/70 dark:bg-zinc-950/60 border border-slate-200/80 dark:border-zinc-800 flex flex-col items-center justify-between text-center gap-3">
+                <div>
+                  <span className="inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300">
+                    Yöntem A: Sürükle &amp; Bırak
+                  </span>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
+                    Aşağıdaki butonu tarayıcınızın{" "}
+                    <strong className="text-slate-800 dark:text-zinc-200 font-medium">
+                      Yer İmleri Çubuğuna
+                    </strong>{" "}
+                    sürükleyin:
+                  </p>
+                </div>
 
-              <button
-                type="button"
-                onClick={handleCopyBookmarklet}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 rounded-xl text-sm font-semibold shadow transition-colors"
-              >
-                {bmCopied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
-                {bmCopied ? "Kod Kopyalandı!" : "Yer İmi Kodunu Kopyala"}
-              </button>
-
-              <p className="text-[11px] text-zinc-500 text-left w-full pl-2">
-                Yer imleri çubuğuna sağ tıkla → <strong>Yer imi ekle</strong> → URL kısmına yapıştır.
-              </p>
-            </div>
-          </div>
-
-          {/* Steps */}
-          <div className="p-5 rounded-xl bg-zinc-950/40 border border-zinc-800/60 space-y-3">
-            <h4 className="font-semibold text-xs text-zinc-300 uppercase tracking-wider flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500"></span> Nasıl Kullanılır?
-            </h4>
-            <ol className="space-y-2 text-xs text-zinc-400 list-decimal list-inside leading-relaxed">
-              <li>Yukarıdaki iki yöntemden biriyle butonu tarayıcınızın yer imleri çubuğuna ekleyin.</li>
-              <li>
-                X'te yer imlerinize (geçmişinize) gidin:{" "}
                 <a
-                  href="https://x.com/i/history"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 underline font-medium"
+                  ref={(el) => {
+                    bookmarkletRef.current = el;
+                    if (el) el.setAttribute("href", bookmarkletHref);
+                  }}
+                  draggable={true}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void showAlert({
+                      title: "Yer İmleri Çubuğuna Sürükleyin",
+                      message:
+                        "Bu butona doğrudan tıklamak yerine, tarayıcınızın Yer İmleri (Favoriler) çubuğuna sürükleyip bırakın veya yanındaki 'Yer İmi Kodunu Kopyala' seçeneğini kullanın.",
+                      variant: "info",
+                    });
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium cursor-grab active:cursor-grabbing select-none transition-colors"
                 >
-                  x.com/i/history <ExternalLink size={12} />
-                </a>{" "}
-                <span className="text-zinc-500">(veya eski arayüzde x.com/i/bookmarks)</span>
-              </li>
-              <li>Sayfa açıkken yer imleri çubuğundaki <strong>🔖 X Bookmarks Aktar</strong> butonuna tıklayın.</li>
-              <li>Açılan panelde <strong>"🎯 Eski tweette dur"</strong> seçeneği aktiftir. <strong>"▶ Otomatik Kaydır"</strong> butonuna basın.</li>
-              <li>Sayfadaki yeni tweetler taranıp daha önce aktarılmış eski tweete gelindiği anda tarama otomatik durdurulur.</li>
-              <li>Toplanan yeni tweetleri uygulamaya aktarmak için üç yöntemden birini seçin:
-                <ul className="list-disc list-inside ml-4 mt-1 space-y-1 text-zinc-300">
-                  <li><strong>🚀 MindMark&apos;a Gönder (Tek Tık):</strong> Yapılandırılan prodüksiyon origin ve Bearer token ile doğrudan <code>/api/import</code> ucuna aktarır.</li>
-                  <li><strong>📋 Panoya Kopyala:</strong> Butona basın, ardından MindMark X sayfasında <strong>&quot;📋 Panodan Yapıştır &amp; Aktar&quot;</strong> butonuna tıklayın.</li>
-                  <li><strong>📥 JSON İndir:</strong> Tek tıkla <code>.json</code> dosyasını indirip bu sayfadaki sürükle-bırak alanına bırakın.</li>
-                </ul>
-              </li>
-            </ol>
-            <div className="pt-2 text-[11px] text-blue-400/90 bg-blue-500/10 border border-blue-500/20 p-2.5 rounded-lg flex items-center gap-2">
-              <span>🎯</span> <span><strong>Akıllı Artımlı Durdurma:</strong> Durdurma hafızasındaki sayı, yeni bulunan tweetleri değil; durma referansı olarak tutulan eski tweetleri ifade eder. Zaten kayıtlı bir tweete rastlandığı anda tarama durur; böylece tüm geçmişi taramak yerine sadece yeni eklenenler saniyeler içinde alınır.</span>
+                  <Bookmark className="h-3.5 w-3.5 pointer-events-none" strokeWidth={1.5} />
+                  <span>X Bookmarks Aktar</span>
+                </a>
+
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <span>Çubuk gizliyse:</span>
+                  <Kbd>Ctrl + Shift + B</Kbd>
+                </p>
+              </div>
+
+              {/* Method B: Copy Code */}
+              <div className="p-4 rounded-lg bg-slate-50/70 dark:bg-zinc-950/60 border border-slate-200/80 dark:border-zinc-800 flex flex-col items-center justify-between text-center gap-3">
+                <div>
+                  <span className="inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300">
+                    Yöntem B: Kodu Kopyala
+                  </span>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
+                    Tarayıcınız sürüklemeye izin vermiyorsa kodu kopyalayıp yer imi olarak kaydedin:
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyBookmarklet}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-900 dark:text-zinc-100 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  {bmCopied ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                      strokeWidth={1.5}
+                    />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  )}
+                  <span>{bmCopied ? "Kod Kopyalandı" : "Yer İmi Kodunu Kopyala"}</span>
+                </button>
+
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Yer imleri çubuğuna sağ tıkla →{" "}
+                  <strong className="text-slate-800 dark:text-zinc-200 font-medium">
+                    Yer imi ekle
+                  </strong>{" "}
+                  → URL kısmına yapıştır.
+                </p>
+              </div>
+            </div>
+
+            {/* Steps */}
+            <div className="p-4 rounded-lg bg-slate-50/50 dark:bg-zinc-950/40 border border-slate-200/80 dark:border-zinc-800 space-y-3">
+              <div className="flex items-center gap-2">
+                <StatusDot tone="blue" label="Nasıl Kullanılır?" className="text-xs font-medium" />
+              </div>
+
+              <ol className="space-y-1.5 text-xs text-slate-600 dark:text-zinc-400 list-decimal list-inside leading-relaxed">
+                <li>Yukarıdaki iki yöntemden biriyle butonu tarayıcınızın yer imleri çubuğuna ekleyin.</li>
+                <li>
+                  X&apos;te yer imlerinize (geçmişinize) gidin:{" "}
+                  <a
+                    href="https://x.com/i/history"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-900 dark:text-zinc-200 underline underline-offset-2"
+                  >
+                    <span>x.com/i/history</span>
+                    <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
+                  </a>{" "}
+                  <span className="text-slate-400 dark:text-zinc-500">
+                    (veya eski arayüzde x.com/i/bookmarks)
+                  </span>
+                </li>
+                <li>
+                  Sayfa açıkken yer imleri çubuğundaki{" "}
+                  <strong className="text-slate-800 dark:text-zinc-200 font-medium">
+                    X Bookmarks Aktar
+                  </strong>{" "}
+                  butonuna tıklayın.
+                </li>
+                <li>
+                  Açılan panelde{" "}
+                  <strong className="text-slate-800 dark:text-zinc-200 font-medium">
+                    &quot;Eski tweette dur&quot;
+                  </strong>{" "}
+                  seçeneği aktiftir.{" "}
+                  <strong className="text-slate-800 dark:text-zinc-200 font-medium">
+                    &quot;Otomatik Kaydır&quot;
+                  </strong>{" "}
+                  butonuna basın.
+                </li>
+                <li>
+                  Sayfadaki yeni tweetler taranıp daha önce aktarılmış eski tweete gelindiği anda
+                  tarama otomatik durdurulur.
+                </li>
+                <li>
+                  Toplanan yeni tweetleri uygulamaya aktarmak için üç yöntemden birini seçin:
+                  <ul className="list-disc list-inside ml-4 mt-1 space-y-1 text-slate-700 dark:text-zinc-300">
+                    <li>
+                      <strong className="font-medium">MindMark&apos;a Gönder (Tek Tık):</strong>{" "}
+                      Yapılandırılan prodüksiyon origin ve Bearer token ile doğrudan{" "}
+                      <code className="font-mono text-[11px]">/api/import</code> ucuna aktarır.
+                    </li>
+                    <li>
+                      <strong className="font-medium">Panoya Kopyala:</strong> Butona basın,
+                      ardından MindMark X sayfasında{" "}
+                      <strong className="font-medium">&quot;Panodan Yapıştır &amp; Aktar&quot;</strong>{" "}
+                      butonuna tıklayın.
+                    </li>
+                    <li>
+                      <strong className="font-medium">JSON İndir:</strong> Tek tıkla{" "}
+                      <code className="font-mono text-[11px]">.json</code> dosyasını indirip bu
+                      sayfadaki sürükle-bırak alanına bırakın.
+                    </li>
+                  </ul>
+                </li>
+              </ol>
+
+              <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-[11px] text-slate-600 dark:text-zinc-300 flex items-start gap-2">
+                <Info
+                  className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500 shrink-0 mt-0.5"
+                  strokeWidth={1.5}
+                />
+                <span>
+                  <strong className="font-medium text-slate-800 dark:text-zinc-200">
+                    Akıllı Artımlı Durdurma:
+                  </strong>{" "}
+                  Durdurma hafızasındaki sayı yeni bulunan tweetleri değil, durma referansı olarak
+                  tutulan eski tweetleri ifade eder. Zaten kayıtlı bir tweete rastlandığı anda tarama
+                  durur; böylece yalnızca yeni eklenenler saniyeler içinde alınır.
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        </SectionPanel>
       )}
 
       {/* Tab 3: Console Script */}
       {activeTab === "console" && (
-        <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-zinc-100 mb-1">Geliştirici Konsolu Betiği</h3>
-              <p className="text-xs text-zinc-400">
-                x.com/i/history sayfasında F12 geliştirici konsoluna yapıştırarak aynı işlemi çalıştırabilirsiniz.
-              </p>
-            </div>
+        <SectionPanel
+          title="Geliştirici Konsolu Betiği"
+          subtitle="x.com/i/history sayfasında F12 geliştirici konsoluna yapıştırarak çalıştırabilirsiniz."
+          icon={
+            <Terminal className="h-4 w-4 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />
+          }
+          action={
             <button
+              type="button"
               onClick={handleCopyConsole}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-lg text-xs font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
             >
-              {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-              {copied ? "Kopyalandı!" : "Betiği Kopyala"}
+              {copied ? (
+                <Check
+                  className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                  strokeWidth={1.5}
+                />
+              ) : (
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
+              )}
+              <span>{copied ? "Kopyalandı" : "Betiği Kopyala"}</span>
             </button>
+          }
+        >
+          <div className="p-4 sm:p-5">
+            <pre className="p-4 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 text-[11px] text-slate-600 dark:text-zinc-400 font-mono overflow-x-auto max-h-80 custom-scrollbar">
+              {consoleScript}
+            </pre>
           </div>
-
-          <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 font-mono overflow-x-auto max-h-80">
-            {consoleScript}
-          </pre>
-        </div>
+        </SectionPanel>
       )}
     </div>
   );

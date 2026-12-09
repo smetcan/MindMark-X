@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import MindmapCanvas from "@/components/mindmap-canvas";
 import { BookmarkData } from "@/components/bookmark-card";
+import { PageHeader } from "@/components/ui/primitives";
 import { Network, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 
@@ -24,36 +25,35 @@ export default function MindmapPage() {
   }, []);
 
   return (
-    <div className="p-8 max-w-7xl mx-auto w-full h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2.5">
-            <Network className="text-indigo-400" size={26} />
-            Zihin Haritası
-          </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Kategoriler, etiketler ve tweetler arasındaki anlamsal ilişkileri keşfedin.
-          </p>
-        </div>
-      </div>
+    <div className="p-5 sm:p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col space-y-5">
+      <PageHeader
+        title="Zihin Haritası"
+        context={`${bookmarks.length} yer imi`}
+        description="Kategoriler, etiketler ve yer imleri arasındaki anlamsal ilişkileri keşfedin."
+      />
 
-      {/* Canvas or Empty State */}
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">
-          <RefreshCw className="animate-spin mr-2" size={20} /> Zihin haritası oluşturuluyor...
+        <div className="flex-1 min-h-[420px] flex items-center justify-center text-slate-500 dark:text-zinc-400 text-xs gap-2">
+          <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+          <span>Zihin haritası oluşturuluyor...</span>
         </div>
       ) : bookmarks.length === 0 ? (
-        <div className="py-20 text-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 p-8">
-          <h3 className="text-base font-semibold text-zinc-200 mb-1">Görselleştirilecek Yer İmi Yok</h3>
-          <p className="text-xs text-zinc-500 mb-5">
+        <div className="py-16 text-center rounded-xl border border-dashed border-slate-300 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/30 p-8">
+          <div className="w-10 h-10 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 flex items-center justify-center mx-auto mb-3 text-slate-400 dark:text-zinc-500">
+            <Network className="h-4 w-4" strokeWidth={1.5} />
+          </div>
+          <h3 className="text-sm font-medium text-slate-900 dark:text-zinc-100 mb-1">
+            Görselleştirilecek Yer İmi Yok
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto mb-5">
             Zihin haritasını görebilmek için önce yer imlerinizi içeri aktarın.
           </p>
           <Link
             href="/import"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-medium"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors"
           >
-            <Upload size={14} /> İçe Aktar
+            <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span>İçe Aktar</span>
           </Link>
         </div>
       ) : (

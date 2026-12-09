@@ -1,3 +1,35 @@
+## 2026-12-09 19:41 — YapayKit Tasarım Sistemi (DESIGN.md) Uygulaması Tamamlandı (Faz 1 & Faz 2)
+
+- **Type:** `Feature`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Tema/Ölçek/Sidebar Altyapısı, Ortak UI Primitifleri ve Tüm Uygulama Sayfaları (/, /mindmap, /pipeline, /import, /settings)`
+
+### Summary
+MindMark-X arayüzünün tamamı YapayKit Tasarım Sistemi (`DESIGN.md` — Precision Command + İsviçre Tablo Disiplini) ile uyumlu hale getirildi. İki fazda yürütülen çalışmada 6 temalı (`light`, `warm-paper`, `slate-night`, `nordic-blue`, `deep-emerald`, `obsidian`) ve 5 ölçekli (`85%`–`120%`) tema altyapısı, `Ctrl+B` ile daraltılabilir yan menü, mobil alt gezinme çubuğu, ortak UI primitifleri, ana sayfa Kartlar/Tablo görünüm değiştiricisi ve çoklu tema uyumlu Zihin Haritası tuvali devreye alındı; aktif UI katmanındaki tüm emoji, gradyan, `animate-pulse` ve hover sıçrama kalıpları temizlendi.
+
+### Changes
+- **Tema, Ölçek, Tipografi ve Kabuk Altyapısı:**
+  - `lib/themes.ts`, `context/ThemeContext.tsx`, `context/FontSizeContext.tsx`, `context/SidebarContext.tsx`: `mindmark-*` depolama anahtarlarıyla React 19 `useSyncExternalStore` tabanlı 6+1 tema, %85–%120 arayüz ölçeği ve `Ctrl+B` / `Cmd+B` kenar çubuğu yönetimi eklendi.
+  - `app/globals.css` ve `app/layout.tsx`: Tailwind v4 `@custom-variant dark` ve `html[data-theme="..."]` değişken override'ları, `.custom-scrollbar`, FOUC önleme script'i ile `Inter` ve `JetBrains Mono` font tanımları eklendi.
+  - `components/ui/primitives.tsx`, `components/theme-picker.tsx`, `components/app-shell.tsx`, `components/sidebar.tsx`, `components/bottom-nav.tsx`, `components/dialog-provider.tsx`: `PageHeader`, `SectionPanel`, `StatusDot`, `Kbd`, `IdCopyButton` primitifleri, tema/ölçek seçici, daraltılabilir masaüstü sidebar, sabit mobil alt menü ve çift temalı native `<dialog>` modalları oluşturuldu.
+- **Tüm Uygulama Ekranlarının Revizyonu:**
+  - `app/page.tsx`, `components/bookmark-filter.tsx`, `components/bookmark-card.tsx`, `components/bookmark-table.tsx`: Tıklanabilir 4 sütunlu hairline KPI şeridi, `/` arama kısayolu ve kalıcı `Kartlar / Tablo` segmented görünüm değiştiricisi ile satır içi genişletilebilir İsviçre tablo görünümü eklendi.
+  - `app/mindmap/page.tsx` ve `components/mindmap-canvas.tsx`: React Flow `colorMode`, canlı tema renk senkronizasyonu ve `ESC` destekli çekmece eklendi.
+  - `app/pipeline/page.tsx`, `app/import/page.tsx`, `app/settings/page.tsx`: `SectionPanel` panelleri, monokrom birincil aksiyonlar, `tabular-nums` sayaçlar, segmented sekmeler uygulandı ve tüm UI kromu emoji/gradyan/pulse kullanımlarından arındırıldı.
+  - `PROJECT_RULES.md`: Bölüm 7 (UI/UX Kuralları) ve Bölüm 13 (Önemli Dosyalar) yeni tasarım sistemi gerçekliğiyle güncellendi.
+
+### Validation
+- `Full UI Anti-Slop Scan` (`app/` [API hariç], `components/`, `context/`, `lib/themes.ts`) — `PASS` (`0` sorun)
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS` (11/11 sayfa ve API rotaları derlendi)
+
+### Notes
+`next/font/google` yerel CA sertifikası (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`) ve çevrimdışı sandbox derlemelerinde hata verdiği için fontlar `app/layout.tsx` içinde standart Google Fonts `<link>` etiketleriyle yüklendi; `lib/import/bookmarklet.ts` 13 KB boyut sınırı nedeniyle kapsam dışında korundu.
+
 ## 2026-12-09 15:09 — Klasik Tarayıcı Alert/Confirm Pencereleri Modern Native Modal Sistemine Geçirildi
 
 - **Type:** `Feature`

@@ -1,7 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Plus, Trash2, CheckCircle2, Eye, EyeOff, Key, FolderSync } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FolderSync,
+  Key,
+  Plus,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import {
   AI_PROVIDERS,
   getProviderMeta,
@@ -10,6 +19,7 @@ import {
   type AiProviderId,
 } from "@/lib/ai/profiles";
 import { useDialog } from "@/components/dialog-provider";
+import { PageHeader, SectionPanel, StatusDot } from "@/components/ui/primitives";
 
 interface Category {
   id: string;
@@ -23,7 +33,8 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, string>>({
     active_provider: "google",
     enable_vision: "true",
-    obsidian_vault_path: "C:\\Users\\smetc\\Documents\\Obsidian Vault\\30-Kaynaklar\\X Yer İmlerim",
+    obsidian_vault_path:
+      "C:\\Users\\smetc\\Documents\\Obsidian Vault\\30-Kaynaklar\\X Yer İmlerim",
   });
   const [categories, setCategories] = useState<Category[]>([]);
   const [envProviders, setEnvProviders] = useState<Record<string, boolean>>({});
@@ -75,7 +86,11 @@ export default function SettingsPage() {
   const handleAddProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProfile.apiKey.trim()) {
-      await showAlert({ title: "Eksik Bilgi", message: "Lütfen bir API Key girin.", variant: "warning" });
+      await showAlert({
+        title: "Eksik Bilgi",
+        message: "Lütfen bir API Key girin.",
+        variant: "warning",
+      });
       return;
     }
 
@@ -93,16 +108,24 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        await showAlert({ title: "Hata", message: data.error || "Profil eklenemedi.", variant: "error" });
+        await showAlert({
+          title: "Hata",
+          message: data.error || "Profil eklenemedi.",
+          variant: "error",
+        });
         return;
       }
       setProfiles(data.profiles || []);
       setActiveProfileId(data.activeProfileId ?? null);
       setNewProfile((prev) => ({ ...prev, apiKey: "" }));
       setShowNewKey(false);
-      flashProfileFeedback("Profil eklendi!");
+      flashProfileFeedback("Profil eklendi");
     } catch {
-      await showAlert({ title: "Hata", message: "Profil eklenirken hata oluştu.", variant: "error" });
+      await showAlert({
+        title: "Hata",
+        message: "Profil eklenirken hata oluştu.",
+        variant: "error",
+      });
     } finally {
       setProfileBusy(false);
     }
@@ -118,14 +141,22 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        await showAlert({ title: "Hata", message: data.error || "Aktif profil değiştirilemedi.", variant: "error" });
+        await showAlert({
+          title: "Hata",
+          message: data.error || "Aktif profil değiştirilemedi.",
+          variant: "error",
+        });
         return;
       }
       setProfiles(data.profiles || []);
       setActiveProfileId(data.activeProfileId ?? null);
-      flashProfileFeedback("Aktif sağlayıcı güncellendi!");
+      flashProfileFeedback("Aktif sağlayıcı güncellendi");
     } catch {
-      await showAlert({ title: "Hata", message: "Aktif profil güncellenemedi.", variant: "error" });
+      await showAlert({
+        title: "Hata",
+        message: "Aktif profil güncellenemedi.",
+        variant: "error",
+      });
     } finally {
       setProfileBusy(false);
     }
@@ -151,14 +182,22 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        await showAlert({ title: "Hata", message: data.error || "Profil silinemedi.", variant: "error" });
+        await showAlert({
+          title: "Hata",
+          message: data.error || "Profil silinemedi.",
+          variant: "error",
+        });
         return;
       }
       setProfiles(data.profiles || []);
       setActiveProfileId(data.activeProfileId ?? null);
-      flashProfileFeedback("Profil silindi.");
+      flashProfileFeedback("Profil silindi");
     } catch {
-      await showAlert({ title: "Hata", message: "Profil silinirken hata oluştu.", variant: "error" });
+      await showAlert({
+        title: "Hata",
+        message: "Profil silinirken hata oluştu.",
+        variant: "error",
+      });
     } finally {
       setProfileBusy(false);
     }
@@ -174,12 +213,20 @@ export default function SettingsPage() {
         body: JSON.stringify({ enable_vision: nextValue }),
       });
       if (res.ok) {
-        flashProfileFeedback("Görsel analizi ayarı kaydedildi.");
+        flashProfileFeedback("Görsel analizi ayarı kaydedildi");
       } else {
-        await showAlert({ title: "Hata", message: "Görsel analizi ayarı kaydedilemedi.", variant: "error" });
+        await showAlert({
+          title: "Hata",
+          message: "Görsel analizi ayarı kaydedilemedi.",
+          variant: "error",
+        });
       }
     } catch {
-      await showAlert({ title: "Hata", message: "Görsel analizi ayarı kaydedilemedi.", variant: "error" });
+      await showAlert({
+        title: "Hata",
+        message: "Görsel analizi ayarı kaydedilemedi.",
+        variant: "error",
+      });
     }
   };
 
@@ -206,8 +253,8 @@ export default function SettingsPage() {
         total: data.total,
         time: new Date().toLocaleTimeString("tr-TR"),
       });
-    } catch (err: any) {
-      setObsidianError(err.message || "Bilinmeyen bir hata oluştu.");
+    } catch (err: unknown) {
+      setObsidianError(err instanceof Error ? err.message : "Bilinmeyen bir hata oluştu.");
     } finally {
       setSyncingObsidian(false);
     }
@@ -266,142 +313,136 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="p-8 max-w-4xl mx-auto w-full space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-zinc-100 flex items-center gap-2.5">
-          <SettingsIcon className="text-blue-500" size={26} />
-          Uygulama Ayarları
-        </h1>
-        <p className="text-sm text-zinc-400 mt-1">
-          Yapay zeka sağlayıcılarınızı, API anahtarlarınızı ve kategori şemanızı yönetin.
-        </p>
-      </div>
+    <div className="p-5 sm:p-8 max-w-5xl mx-auto w-full space-y-6">
+      <PageHeader
+        title="Ayarlar"
+        description="Yapay zeka sağlayıcılarınızı, API anahtarlarınızı, kategori şemanızı ve yerel entegrasyonlarınızı yönetin."
+      />
 
-      {/* AI Providers Section */}
-      <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-              <Key size={18} className="text-blue-400" /> Yapay Zeka Sağlayıcıları &amp; API Anahtarları
-            </h2>
-            <p className="text-xs text-zinc-400 mt-1">
-              Birden fazla sağlayıcı, model ve API anahtarı ekleyip tek tıkla aktif olanı seçebilirsiniz.
-            </p>
-          </div>
-          {profileFeedback && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium animate-in fade-in">
-              <CheckCircle2 size={15} /> {profileFeedback}
+      {/* Section 1: AI Providers & API Keys */}
+      <SectionPanel
+        title="Yapay Zeka Sağlayıcıları & API Anahtarları"
+        subtitle="Birden fazla sağlayıcı, model ve API anahtarı ekleyip tek tıkla aktif olanı seçebilirsiniz."
+        icon={<Key className="h-4 w-4 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />}
+        count={profiles.length}
+        action={
+          profileFeedback ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span>{profileFeedback}</span>
             </span>
-          )}
-        </div>
-
+          ) : activeEnvList.length > 0 ? (
+            <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+              .env fallback: {activeEnvList.map((p) => p.name).join(", ")}
+            </span>
+          ) : undefined
+        }
+      >
         {/* Saved Profiles List */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-              Kayıtlı Sağlayıcılar ({profiles.length})
-            </span>
-            {activeEnvList.length > 0 && (
-              <span className="text-[11px] text-blue-400">
-                .env fallback aktif: {activeEnvList.map((p) => p.name).join(", ")}
-              </span>
-            )}
+        {profiles.length === 0 ? (
+          <div className="p-6 text-xs text-slate-500 dark:text-zinc-400 text-center">
+            Henüz kayıtlı API anahtarı yok. Aşağıdaki formdan sağlayıcı, model ve anahtar
+            ekleyebilirsiniz.
           </div>
+        ) : (
+          <div className="divide-y divide-slate-200/80 dark:divide-zinc-800">
+            {profiles.map((profile) => {
+              const meta = getProviderMeta(profile.provider);
+              const isActive = profile.id === activeProfileId;
+              const isRevealed = Boolean(revealedIds[profile.id]);
 
-          {profiles.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 text-xs text-zinc-400 text-center">
-              Henüz kayıtlı API anahtarı yok. Aşağıdaki formdan sağlayıcı, model ve anahtar ekleyebilirsiniz.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {profiles.map((profile) => {
-                const meta = getProviderMeta(profile.provider);
-                const isActive = profile.id === activeProfileId;
-                const isRevealed = Boolean(revealedIds[profile.id]);
-
-                return (
-                  <div
-                    key={profile.id}
-                    className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                      isActive
-                        ? "bg-blue-950/20 border-blue-500/40"
-                        : "bg-zinc-950/60 border-zinc-800/80"
-                    }`}
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-zinc-100">{meta.name}</span>
-                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">
-                          {profile.model}
-                        </span>
-                        {isActive && (
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                            ✓ Aktif
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-                        <span className="truncate">
-                          {isRevealed ? profile.apiKey : maskApiKey(profile.apiKey)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRevealedIds((prev) => ({
-                              ...prev,
-                              [profile.id]: !prev[profile.id],
-                            }))
-                          }
-                          aria-label={isRevealed ? "Anahtarı gizle" : "Anahtarı göster"}
-                          className="text-zinc-500 hover:text-zinc-200 shrink-0"
-                        >
-                          {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {!isActive && (
-                        <button
-                          type="button"
-                          disabled={profileBusy}
-                          onClick={() => handleActivateProfile(profile.id)}
-                          className="px-3 py-1.5 bg-zinc-800 hover:bg-blue-600 text-zinc-200 hover:text-white border border-zinc-700 hover:border-blue-500 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
-                        >
-                          Aktif Yap
-                        </button>
+              return (
+                <div
+                  key={profile.id}
+                  className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                    isActive
+                      ? "bg-slate-50/80 dark:bg-zinc-900"
+                      : "hover:bg-slate-50/50 dark:hover:bg-zinc-900/40"
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13px] font-medium text-slate-900 dark:text-zinc-100">
+                        {meta.name}
+                      </span>
+                      <span className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300">
+                        {profile.model}
+                      </span>
+                      {isActive && (
+                        <StatusDot
+                          tone="emerald"
+                          label="Aktif"
+                          className="text-[11px] font-medium"
+                        />
                       )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+                      <span className="truncate">
+                        {isRevealed ? profile.apiKey : maskApiKey(profile.apiKey)}
+                      </span>
                       <button
                         type="button"
-                        disabled={profileBusy}
-                        onClick={() => handleDeleteProfile(profile)}
-                        title="Profili Sil"
-                        aria-label="Profili Sil"
-                        className="p-1.5 text-zinc-500 hover:text-red-400 transition-colors disabled:opacity-50"
+                        onClick={() =>
+                          setRevealedIds((prev) => ({
+                            ...prev,
+                            [profile.id]: !prev[profile.id],
+                          }))
+                        }
+                        aria-label={isRevealed ? "Anahtarı gizle" : "Anahtarı göster"}
+                        className="text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-200 shrink-0 cursor-pointer"
                       >
-                        <Trash2 size={15} />
+                        {isRevealed ? (
+                          <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        )}
                       </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
 
-        {/* Add New Provider / API Key Form */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!isActive && (
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={() => handleActivateProfile(profile.id)}
+                        className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Aktif Yap
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={profileBusy}
+                      onClick={() => handleDeleteProfile(profile)}
+                      title="Profili Sil"
+                      aria-label="Profili Sil"
+                      className="p-1.5 text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Add New Provider Form */}
         <form
           onSubmit={handleAddProfile}
-          className="p-4 rounded-xl bg-zinc-950 border border-zinc-800/80 space-y-3"
+          className="p-4 border-t border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 space-y-3"
         >
-          <span className="block font-semibold text-xs text-zinc-300 uppercase tracking-wider">
+          <span className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
             Yeni Sağlayıcı / Anahtar Ekle
           </span>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
             <div className="md:col-span-3">
-              <label htmlFor="new-ai-provider" className="block text-[11px] text-zinc-400 mb-1">
+              <label
+                htmlFor="new-ai-provider"
+                className="block text-[11px] text-slate-500 dark:text-zinc-400 mb-1"
+              >
                 Sağlayıcı
               </label>
               <select
@@ -416,7 +457,7 @@ export default function SettingsPage() {
                     model: meta.defaultModel,
                   });
                 }}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-100 focus:outline-none focus:border-blue-500/60"
+                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
               >
                 {AI_PROVIDERS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -427,7 +468,10 @@ export default function SettingsPage() {
             </div>
 
             <div className="md:col-span-3">
-              <label htmlFor="new-ai-model" className="block text-[11px] text-zinc-400 mb-1">
+              <label
+                htmlFor="new-ai-model"
+                className="block text-[11px] text-slate-500 dark:text-zinc-400 mb-1"
+              >
                 Model
               </label>
               <input
@@ -436,12 +480,15 @@ export default function SettingsPage() {
                 value={newProfile.model}
                 onChange={(e) => setNewProfile({ ...newProfile, model: e.target.value })}
                 placeholder={selectedMeta.defaultModel}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
               />
             </div>
 
             <div className="md:col-span-4">
-              <label htmlFor="new-ai-apikey" className="block text-[11px] text-zinc-400 mb-1">
+              <label
+                htmlFor="new-ai-apikey"
+                className="block text-[11px] text-slate-500 dark:text-zinc-400 mb-1"
+              >
                 API Key
               </label>
               <div className="relative">
@@ -451,15 +498,19 @@ export default function SettingsPage() {
                   value={newProfile.apiKey}
                   onChange={(e) => setNewProfile({ ...newProfile, apiKey: e.target.value })}
                   placeholder={selectedMeta.placeholder}
-                  className="w-full pl-3 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                  className="w-full h-9 pl-2.5 pr-8 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewKey((prev) => !prev)}
                   aria-label={showNewKey ? "Anahtarı gizle" : "Anahtarı göster"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer"
                 >
-                  {showNewKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                  {showNewKey ? (
+                    <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  )}
                 </button>
               </div>
             </div>
@@ -468,227 +519,275 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 disabled={profileBusy}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Plus size={14} /> Ekle
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Ekle</span>
               </button>
             </div>
           </div>
 
-          <p className="text-[11px] text-zinc-500">
-            Eklenen anahtarlar yerel SQLite veritabanında (VPS&apos;te <code className="text-zinc-400">chmod 600</code>) saklanır; aktif profil yoksa <code className="text-zinc-400">.env</code> değişkenleri fallback olarak kullanılır.
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            Eklenen anahtarlar yerel SQLite veritabanında (VPS&apos;te{" "}
+            <code className="font-mono text-slate-700 dark:text-zinc-300">chmod 600</code>) saklanır;
+            aktif profil yoksa{" "}
+            <code className="font-mono text-slate-700 dark:text-zinc-300">.env</code> değişkenleri
+            fallback olarak kullanılır.
           </p>
         </form>
 
         {/* Vision OCR Toggle */}
-        <div className="flex items-center justify-between p-4 rounded-xl bg-zinc-950/40 border border-zinc-800/80">
-          <div className="flex items-center gap-3">
-            <Eye size={18} className="text-blue-400" />
-            <div>
-              <span className="font-semibold text-sm text-zinc-200">Görsel Analizi &amp; OCR</span>
-              <p className="text-xs text-zinc-500">
-                Görsel içeren tweetlerde resimdeki metinleri (OCR) okuyup yapay zeka analizine katar.
+        <div className="px-4 py-3.5 border-t border-slate-200/80 dark:border-zinc-800 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <Eye
+              className="h-4 w-4 text-slate-400 dark:text-zinc-500 shrink-0"
+              strokeWidth={1.5}
+            />
+            <div className="min-w-0">
+              <span className="font-medium text-[13px] text-slate-900 dark:text-zinc-100">
+                Görsel Analizi &amp; OCR
+              </span>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Görsel içeren tweetlerde resimdeki metinleri (OCR) okuyup yapay zeka analizine
+                katar.
               </p>
             </div>
           </div>
           <input
             type="checkbox"
+            aria-label="Görsel Analizi ve OCR"
             checked={settings.enable_vision === "true"}
             onChange={(e) => handleToggleVision(e.target.checked)}
-            className="w-5 h-5 accent-blue-600 rounded cursor-pointer"
+            className="w-4 h-4 accent-slate-900 dark:accent-zinc-100 rounded cursor-pointer shrink-0"
           />
         </div>
-      </div>
+      </SectionPanel>
 
-      {/* Category Management Section */}
-      <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-100 mb-1">Kategori Yönetimi</h2>
-          <p className="text-xs text-zinc-400">
-            Yapay zekanın tweetleri sınıflandırırken kullanacağı kategori listesi. İstediğiniz gibi yeni kategoriler ekleyebilirsiniz.
-          </p>
-        </div>
-
-        {/* Existing Categories Table */}
-        <div className="space-y-2">
+      {/* Section 2: Category Management */}
+      <SectionPanel
+        title="Kategori Yönetimi"
+        subtitle="Yapay zekanın tweetleri sınıflandırırken kullanacağı kategori listesi."
+        icon={<Tag className="h-4 w-4 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />}
+        count={categories.length}
+      >
+        <div className="divide-y divide-slate-200/80 dark:divide-zinc-800">
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/80 flex items-center justify-between text-xs gap-3"
+              className="px-4 py-2.5 flex items-center justify-between text-xs gap-3 hover:bg-slate-50/60 dark:hover:bg-zinc-900/40 transition-colors"
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className="w-3.5 h-3.5 rounded-full shrink-0"
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: cat.color }}
+                  aria-hidden="true"
                 />
-                <span className="font-semibold text-zinc-200 shrink-0">{cat.name}</span>
-                <span className="font-mono text-zinc-500 text-[11px] shrink-0">[{cat.id}]</span>
-                <span className="text-zinc-500 truncate hidden md:inline">{cat.description}</span>
+                <span className="font-medium text-slate-900 dark:text-zinc-100 shrink-0">
+                  {cat.name}
+                </span>
+                <span className="font-mono text-slate-400 dark:text-zinc-500 text-[11px] shrink-0">
+                  [{cat.id}]
+                </span>
+                <span className="text-slate-500 dark:text-zinc-400 truncate hidden md:inline">
+                  {cat.description}
+                </span>
               </div>
               <button
+                type="button"
                 onClick={() => handleDeleteCategory(cat.id)}
-                className="text-zinc-500 hover:text-red-400 p-1"
+                className="p-1.5 text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-colors cursor-pointer shrink-0"
                 title="Kategoriyi Sil"
+                aria-label={`${cat.name} kategorisini sil`}
               >
-                <Trash2 size={14} />
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>
             </div>
           ))}
         </div>
 
-        {/* Add New Category Form */}
-        <form onSubmit={handleAddCategory} className="p-4 rounded-xl bg-zinc-950 border border-zinc-800/80 space-y-3">
-          <span className="font-semibold text-xs text-zinc-300 uppercase tracking-wider">Yeni Kategori Ekle</span>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <form
+          onSubmit={handleAddCategory}
+          className="p-4 border-t border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 space-y-3"
+        >
+          <span className="block text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+            Yeni Kategori Ekle
+          </span>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
             <input
               type="text"
               placeholder="Slug (örn: mobile-dev)"
               value={newCat.id}
               onChange={(e) => setNewCat({ ...newCat, id: e.target.value })}
-              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
+              className="h-9 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
             />
             <input
               type="text"
               placeholder="Görünen İsim (örn: Mobil Geliştirme)"
               value={newCat.name}
               onChange={(e) => setNewCat({ ...newCat, name: e.target.value })}
-              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
+              className="h-9 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
             />
             <input
               type="text"
               placeholder="Açıklama (Model için kılavuz)"
               value={newCat.description}
               onChange={(e) => setNewCat({ ...newCat, description: e.target.value })}
-              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
+              className="h-9 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
             />
             <div className="flex gap-2">
               <input
                 type="color"
+                aria-label="Kategori rengi"
                 value={newCat.color}
                 onChange={(e) => setNewCat({ ...newCat, color: e.target.value })}
-                className="w-10 h-9 p-1 bg-zinc-900 border border-zinc-800 rounded-lg cursor-pointer shrink-0"
+                className="w-9 h-9 p-1 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg cursor-pointer shrink-0"
               />
               <button
                 type="submit"
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-colors"
+                className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors cursor-pointer"
               >
-                <Plus size={14} /> Ekle
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <span>Ekle</span>
               </button>
             </div>
           </div>
         </form>
-      </div>
+      </SectionPanel>
 
-      {/* Obsidian Vault Integration */}
-      <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-              <FolderSync size={18} className="text-purple-400" /> Obsidian Vault Senkronizasyonu
-            </h2>
-            <p className="text-xs text-zinc-400 mt-1">
-              Yapay zeka ile analiz edilmiş tweetleri, Türkçe özetleri ve etiketleri yerel Obsidian kütüphanenize atomik Markdown notları olarak aktarın.
-            </p>
-          </div>
-          <span className="px-2.5 py-1 text-[11px] font-medium rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20 shrink-0">
-            Local-First
-          </span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <label className="block text-xs font-semibold text-zinc-300">
-            Obsidian Vault / Hedef Klasör Yolu
-          </label>
-          <input
-            type="text"
-            value={settings.obsidian_vault_path || ""}
-            onChange={(e) => setSettings({ ...settings, obsidian_vault_path: e.target.value })}
-            placeholder="C:\Users\...\Obsidian Vault\30-Kaynaklar\X Yer İmlerim"
-            className="w-full px-3.5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-purple-500/60"
-          />
-          <p className="text-[11px] text-zinc-500">
-            Her tweet ilgili kategorisinin alt klasörüne (örneğin <span className="text-zinc-400 font-mono">📁 Yapay Zeka & ML</span>) YAML frontmatter, Türkçe AI özeti callout'u ve çift köşeli kategori bağlantılarıyla (<span className="text-zinc-400 font-mono">[[Kategori]]</span>) kaydedilir.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
-          <div className="text-xs">
-            {obsidianResult && (
-              <span className="flex items-center gap-1.5 text-emerald-400 font-medium animate-in fade-in">
-                <CheckCircle2 size={15} />
-                {obsidianResult.total} yer imi güncellendi ({obsidianResult.created} yeni, {obsidianResult.skipped} değişmemiş) — {obsidianResult.time}
-              </span>
-            )}
-            {obsidianError && (
-              <span className="text-red-400 font-medium">
-                Hata: {obsidianError}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSyncObsidian}
-            disabled={syncingObsidian}
-            className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-500/20 transition-all cursor-pointer disabled:opacity-50"
-          >
-            <FolderSync size={15} className={syncingObsidian ? "animate-spin" : ""} />
-            {syncingObsidian ? "Senkronize Ediliyor..." : "Obsidian'a Şimdi Senkronize Et"}
-          </button>
-        </div>
-      </div>
-
-      {/* Database Management & Reset */}
-      <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-            <Trash2 className="text-red-400" size={18} />
-            Veritabanı Yönetimi & Sıfırlama
-          </h2>
-          <p className="text-xs text-zinc-400 mt-1">
-            İçe aktarılan yer imlerini temizleyebilir ve arşivi sıfırdan yeniden yükleyebilirsiniz.
-          </p>
-        </div>
-
-        <div className="p-4 rounded-xl bg-red-950/20 border border-red-900/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-medium text-red-200">Tüm Yer İmlerini Sil</h4>
-            <p className="text-xs text-red-300/70 mt-0.5">
-              Kayıtlı tüm tweetler, AI özetleri ve etiketler silinir. Kategori tanımlarınız ve API anahtarlarınız korunur.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              const confirmed = await showConfirm({
-                title: "Tüm Yer İmlerini Sil",
-                message: "Tüm yer imlerini silmek istediğinize emin misiniz? Kategoriler ve API anahtarlarınız korunacaktır.",
-                variant: "danger",
-                confirmText: "Tümünü Sil",
-              });
-              if (!confirmed) return;
-              try {
-                const res = await fetch("/api/bookmarks?all=true", { method: "DELETE" });
-                if (res.ok) {
-                  await showAlert({
-                    title: "Temizlendi",
-                    message: "Tüm yer imleri başarıyla temizlendi.",
-                    variant: "success",
-                  });
-                } else {
-                  await showAlert({ title: "Hata", message: "Silme işlemi başarısız oldu.", variant: "error" });
-                }
-              } catch {
-                await showAlert({ title: "Hata", message: "Hata oluştu.", variant: "error" });
+      {/* Section 3: Obsidian Vault Integration */}
+      <SectionPanel
+        title="Obsidian Vault Senkronizasyonu"
+        subtitle="Analiz edilmiş tweetleri, Türkçe özetleri ve etiketleri yerel Obsidian kütüphanenize atomik Markdown notları olarak aktarın."
+        icon={
+          <FolderSync className="h-4 w-4 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />
+        }
+        badge="Local-First"
+      >
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="obsidian-vault-path"
+              className="block text-xs font-medium text-slate-700 dark:text-zinc-300"
+            >
+              Obsidian Vault / Hedef Klasör Yolu
+            </label>
+            <input
+              id="obsidian-vault-path"
+              type="text"
+              value={settings.obsidian_vault_path || ""}
+              onChange={(e) =>
+                setSettings({ ...settings, obsidian_vault_path: e.target.value })
               }
-            }}
-            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-semibold shrink-0 transition-colors shadow-sm cursor-pointer"
-          >
-            Tüm Yer İmlerini Temizle
-          </button>
+              placeholder="C:\Users\...\Obsidian Vault\30-Kaynaklar\X Yer İmlerim"
+              className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+              Her tweet ilgili kategorisinin alt klasörüne (örneğin{" "}
+              <span className="text-slate-700 dark:text-zinc-300 font-mono">
+                Yapay Zeka &amp; ML
+              </span>
+              ) YAML frontmatter, Türkçe AI özeti callout&apos;u ve çift köşeli kategori
+              bağlantılarıyla (
+              <span className="text-slate-700 dark:text-zinc-300 font-mono">[[Kategori]]</span>)
+              kaydedilir.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div className="text-xs min-h-[20px]">
+              {obsidianResult && (
+                <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium tabular-nums">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span>
+                    {obsidianResult.total} yer imi güncellendi ({obsidianResult.created} yeni,{" "}
+                    {obsidianResult.skipped} değişmemiş) — {obsidianResult.time}
+                  </span>
+                </span>
+              )}
+              {obsidianError && (
+                <span className="text-rose-600 dark:text-rose-400 font-medium">
+                  Hata: {obsidianError}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSyncObsidian}
+              disabled={syncingObsidian}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <FolderSync
+                className={`h-3.5 w-3.5 ${syncingObsidian ? "animate-spin" : ""}`}
+                strokeWidth={1.5}
+              />
+              <span>
+                {syncingObsidian ? "Senkronize Ediliyor..." : "Obsidian'a Şimdi Senkronize Et"}
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
+      </SectionPanel>
+
+      {/* Section 4: Database Management & Reset */}
+      <SectionPanel
+        title="Veritabanı Yönetimi & Sıfırlama"
+        subtitle="İçe aktarılan yer imlerini temizleyebilir ve arşivi sıfırdan yeniden yükleyebilirsiniz."
+        icon={<Trash2 className="h-4 w-4 text-rose-500" strokeWidth={1.5} />}
+      >
+        <div className="p-4 sm:p-5">
+          <div className="p-4 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h4 className="text-[13px] font-medium text-rose-900 dark:text-rose-200">
+                Tüm Yer İmlerini Sil
+              </h4>
+              <p className="text-xs text-rose-700/90 dark:text-rose-300/75 mt-0.5">
+                Kayıtlı tüm tweetler, AI özetleri ve etiketler silinir. Kategori tanımlarınız ve
+                API anahtarlarınız korunur.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const confirmed = await showConfirm({
+                  title: "Tüm Yer İmlerini Sil",
+                  message:
+                    "Tüm yer imlerini silmek istediğinize emin misiniz? Kategoriler ve API anahtarlarınız korunacaktır.",
+                  variant: "danger",
+                  confirmText: "Tümünü Sil",
+                });
+                if (!confirmed) return;
+                try {
+                  const res = await fetch("/api/bookmarks?all=true", { method: "DELETE" });
+                  if (res.ok) {
+                    await showAlert({
+                      title: "Temizlendi",
+                      message: "Tüm yer imleri başarıyla temizlendi.",
+                      variant: "success",
+                    });
+                  } else {
+                    await showAlert({
+                      title: "Hata",
+                      message: "Silme işlemi başarısız oldu.",
+                      variant: "error",
+                    });
+                  }
+                } catch {
+                  await showAlert({
+                    title: "Hata",
+                    message: "Hata oluştu.",
+                    variant: "error",
+                  });
+                }
+              }}
+              className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium shrink-0 transition-colors cursor-pointer"
+            >
+              Tüm Yer İmlerini Temizle
+            </button>
+          </div>
+        </div>
+      </SectionPanel>
     </div>
   );
 }

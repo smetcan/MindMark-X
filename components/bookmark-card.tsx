@@ -1,7 +1,15 @@
 "use client";
 
-import { ExternalLink, Sparkles, Tag, AlertCircle, Trash2, CheckCircle2, Clock, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Loader2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { IdCopyButton, StatusDot } from "@/components/ui/primitives";
 
 interface MediaItem {
   type: string;
@@ -70,14 +78,18 @@ export default function BookmarkCard({
   if (bookmark.media) {
     try {
       mediaList = JSON.parse(bookmark.media);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   let tagList: string[] = [];
   if (bookmark.tags) {
     try {
       tagList = JSON.parse(bookmark.tags);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   const handleAnalyzeClick = async () => {
@@ -91,49 +103,57 @@ export default function BookmarkCard({
   };
 
   return (
-    <div className="bg-zinc-900/80 border border-zinc-800/80 hover:border-zinc-700/80 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md hover:shadow-black/40 group">
-      {/* Header: Author & Actions */}
+    <article className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 hover:border-slate-300 dark:hover:border-zinc-700 p-4 flex flex-col justify-between transition-colors group">
       <div>
+        {/* Header: Author, ID & Actions */}
         <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {bookmark.authorAvatar ? (
               <img
                 src={bookmark.authorAvatar}
                 alt={bookmark.authorName}
-                className="w-10 h-10 rounded-full border border-zinc-800 object-cover shrink-0"
+                className="w-8 h-8 rounded-full border border-slate-200 dark:border-zinc-800 object-cover shrink-0"
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = "none";
                 }}
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center font-bold text-zinc-400 shrink-0">
+              <div className="w-8 h-8 rounded-full border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-medium text-slate-600 dark:text-zinc-300 shrink-0">
                 {bookmark.authorName?.[0] || "?"}
               </div>
             )}
             <div className="min-w-0">
-              <h3 className="font-semibold text-zinc-100 text-sm truncate leading-tight">
-                {bookmark.authorName}
-              </h3>
-              <p className="text-xs text-zinc-500 truncate">{bookmark.authorHandle}</p>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3 className="font-medium text-slate-900 dark:text-zinc-100 text-[13px] truncate leading-tight">
+                  {bookmark.authorName}
+                </h3>
+                <IdCopyButton id={bookmark.tweetId} title="Tweet ID kopyala" />
+              </div>
+              <p className="font-mono text-[11px] text-slate-500 dark:text-zinc-500 truncate">
+                {bookmark.authorHandle}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-1 shrink-0">
             <a
               href={bookmark.tweetUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-1.5 text-zinc-400 hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors"
+              className="p-1.5 text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-md transition-colors"
               title="X'te Aç"
+              aria-label="X'te Aç"
             >
-              <ExternalLink size={15} />
+              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
             </a>
             <button
+              type="button"
               onClick={() => onDelete(bookmark.id)}
-              className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+              className="p-1.5 text-slate-400 dark:text-zinc-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md transition-colors cursor-pointer"
               title="Sil"
+              aria-label="Sil"
             >
-              <Trash2 size={15} />
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
           </div>
         </div>
@@ -141,9 +161,9 @@ export default function BookmarkCard({
         {/* Tweet Text */}
         <p
           ref={textRef}
-          className={`text-sm text-zinc-300 whitespace-pre-line break-words leading-relaxed ${
+          className={`text-[13px] text-slate-700 dark:text-zinc-300 whitespace-pre-line break-words leading-relaxed ${
             !expanded ? "line-clamp-6" : ""
-          } ${isTruncated ? "mb-2" : "mb-4"}`}
+          } ${isTruncated ? "mb-2" : "mb-3.5"}`}
         >
           {bookmark.text}
         </p>
@@ -153,117 +173,112 @@ export default function BookmarkCard({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+            className="mb-3.5 inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
           >
             {expanded ? (
               <>
-                Daha az göster <ChevronUp size={14} />
+                <span>Daha az göster</span>
+                <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.5} />
               </>
             ) : (
               <>
-                Devamını gör <ChevronDown size={14} />
+                <span>Devamını gör</span>
+                <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
               </>
             )}
           </button>
         )}
 
-        {/* Media Preview (if photos exist) */}
+        {/* Media Preview */}
         {mediaList.length > 0 && (
-          <div className="mb-4 rounded-xl overflow-hidden border border-zinc-800/80 bg-black/40">
+          <div className="mb-3.5 rounded-lg overflow-hidden border border-slate-200/80 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950">
             <img
               src={mediaList[0].url}
               alt="Tweet Görseli"
-              className="w-full max-h-56 object-cover hover:scale-[1.02] transition-transform duration-300"
+              className="w-full max-h-52 object-cover"
               loading="lazy"
             />
           </div>
         )}
 
-        {/* AI Summary (if analyzing or analyzed) */}
+        {/* AI Summary */}
         {isBusy ? (
-          <div className="mb-3.5 p-3 rounded-xl bg-blue-950/20 border border-blue-900/30 text-xs text-blue-200/90 leading-relaxed flex items-center gap-2">
-            <Loader2 size={14} className="text-blue-400 animate-spin shrink-0" />
+          <div className="mb-3 p-2.5 rounded-lg bg-slate-50 dark:bg-zinc-950/70 border border-slate-200/80 dark:border-zinc-800 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed flex items-center gap-2">
+            <Loader2 className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400 animate-spin shrink-0" strokeWidth={1.5} />
             <span>Yapay zeka özeti hazırlanıyor...</span>
           </div>
         ) : bookmark.summary ? (
-          <div className="mb-3.5 p-3 rounded-xl bg-blue-950/20 border border-blue-900/30 text-xs text-blue-200/90 leading-relaxed flex items-start gap-2">
-            <Sparkles size={14} className="text-blue-400 shrink-0 mt-0.5" />
+          <div className="mb-3 p-2.5 rounded-lg bg-slate-50 dark:bg-zinc-950/70 border border-slate-200/80 dark:border-zinc-800 text-xs text-slate-700 dark:text-zinc-300 leading-relaxed flex items-start gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500 shrink-0 mt-0.5" strokeWidth={1.5} />
             <span>{bookmark.summary}</span>
           </div>
         ) : null}
 
-        {/* Vision OCR text snippet if available */}
+        {/* Vision OCR snippet */}
         {bookmark.visionText && (
-          <div className="mb-3.5 p-2.5 rounded-lg bg-zinc-950/50 border border-zinc-800/60 text-[11px] text-zinc-400 font-mono line-clamp-2">
-            <span className="text-zinc-500 font-sans font-semibold mr-1.5">OCR:</span>
+          <div className="mb-3 p-2 rounded-md bg-slate-50 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 text-[11px] text-slate-500 dark:text-zinc-400 font-mono line-clamp-2">
+            <span className="text-slate-600 dark:text-zinc-300 font-sans font-medium mr-1.5">
+              OCR:
+            </span>
             {bookmark.visionText}
           </div>
         )}
       </div>
 
-      {/* Footer: Category & Tags & Status */}
-      <div className="pt-3 border-t border-zinc-800/60 mt-2 space-y-2.5">
-        {/* Category & Status */}
+      {/* Footer: Category, Status & Tags */}
+      <div className="pt-3 border-t border-slate-200/80 dark:border-zinc-800 mt-1 space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
           {bookmark.categoryName ? (
-            <span
-              className="px-2.5 py-1 rounded-md font-medium text-xs border"
-              style={{
-                backgroundColor: `${bookmark.categoryColor || "#3b82f6"}18`,
-                color: bookmark.categoryColor || "#60a5fa",
-                borderColor: `${bookmark.categoryColor || "#3b82f6"}35`,
-              }}
-            >
-              {bookmark.categoryName}
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-xs font-medium text-slate-700 dark:text-zinc-300">
+              <span
+                className="h-1.5 w-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: bookmark.categoryColor || "#64748b" }}
+                aria-hidden="true"
+              />
+              <span>{bookmark.categoryName}</span>
             </span>
           ) : (
-            <span className="text-zinc-500 text-xs italic">Kategorilenmedi</span>
+            <span className="text-slate-400 dark:text-zinc-500 text-xs">Kategorilenmedi</span>
           )}
 
-          {/* Status Badge */}
           {isBusy ? (
-            <span className="flex items-center gap-1.5 text-[11px] text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-md font-medium">
-              <Loader2 size={12} className="animate-spin" /> Analiz Ediliyor...
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+              <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.5} />
+              <span>Analiz Ediliyor</span>
             </span>
+          ) : bookmark.aiStatus === "success" ? (
+            <StatusDot tone="emerald" label="Analiz Edildi" className="text-[11px] font-medium" />
+          ) : bookmark.aiStatus === "pending" ? (
+            <button
+              type="button"
+              onClick={handleAnalyzeClick}
+              disabled={isBusy}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-[11px] font-medium text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer"
+              title="Şimdi Analiz Et"
+            >
+              <StatusDot tone="amber" label="Analiz Et" className="text-[11px]" />
+            </button>
           ) : (
-            <>
-              {bookmark.aiStatus === "success" && (
-                <span className="flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-medium">
-                  <CheckCircle2 size={12} /> Analiz Edildi
-                </span>
-              )}
-              {bookmark.aiStatus === "pending" && (
-                <button
-                  onClick={handleAnalyzeClick}
-                  disabled={isBusy}
-                  className="flex items-center gap-1 text-[11px] text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
-                  title="Şimdi Analiz Et"
-                >
-                  <Clock size={12} /> Analiz Et
-                </button>
-              )}
-              {bookmark.aiStatus === "failed" && (
-                <button
-                  onClick={handleAnalyzeClick}
-                  disabled={isBusy}
-                  className="flex items-center gap-1 text-[11px] text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
-                  title={bookmark.aiError || "Hata oluştu. Tekrar denemek için tıklayın."}
-                >
-                  <AlertCircle size={12} /> Tekrar Dene
-                </button>
-              )}
-            </>
+            <button
+              type="button"
+              onClick={handleAnalyzeClick}
+              disabled={isBusy}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 dark:hover:bg-rose-950/50 text-[11px] font-medium text-rose-700 dark:text-rose-300 transition-colors cursor-pointer"
+              title={bookmark.aiError || "Hata oluştu. Tekrar denemek için tıklayın."}
+            >
+              <StatusDot tone="rose" label="Tekrar Dene" className="text-[11px] text-rose-700 dark:text-rose-300" />
+            </button>
           )}
         </div>
 
-        {/* Tags pills */}
         {tagList.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-1">
             {tagList.map((tag) => (
               <button
                 key={tag}
+                type="button"
                 onClick={() => onTagClick?.(tag)}
-                className="px-2 py-0.5 rounded-md bg-zinc-800/70 hover:bg-zinc-700 text-zinc-300 text-[11px] transition-colors"
+                className="px-1.5 py-0.5 rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 hover:border-slate-300 dark:hover:border-zinc-700 font-mono text-[11px] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors cursor-pointer"
               >
                 #{tag}
               </button>
@@ -271,6 +286,6 @@ export default function BookmarkCard({
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }

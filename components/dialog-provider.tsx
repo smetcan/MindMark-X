@@ -66,43 +66,42 @@ const DEFAULT_TITLES: Record<DialogVariant, { alert: string; confirm: string }> 
 const VARIANT_META: Record<
   DialogVariant,
   {
-    iconBg: string;
     iconColor: string;
     confirmBtn: string;
   }
 > = {
   info: {
-    iconBg: "bg-blue-500/10 border-blue-500/20",
-    iconColor: "text-blue-400",
-    confirmBtn: "bg-blue-600 hover:bg-blue-500 text-white",
+    iconColor: "text-slate-600 dark:text-zinc-300",
+    confirmBtn:
+      "bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950",
   },
   success: {
-    iconBg: "bg-emerald-500/10 border-emerald-500/20",
-    iconColor: "text-emerald-400",
-    confirmBtn: "bg-emerald-600 hover:bg-emerald-500 text-white",
+    iconColor: "text-emerald-600 dark:text-emerald-400",
+    confirmBtn:
+      "bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950",
   },
   warning: {
-    iconBg: "bg-amber-500/10 border-amber-500/20",
-    iconColor: "text-amber-400",
-    confirmBtn: "bg-amber-600 hover:bg-amber-500 text-white",
+    iconColor: "text-amber-600 dark:text-amber-400",
+    confirmBtn:
+      "bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-950",
   },
   error: {
-    iconBg: "bg-red-500/10 border-red-500/20",
-    iconColor: "text-red-400",
-    confirmBtn: "bg-red-600 hover:bg-red-500 text-white",
+    iconColor: "text-rose-600 dark:text-rose-400",
+    confirmBtn: "bg-rose-600 hover:bg-rose-700 text-white",
   },
   danger: {
-    iconBg: "bg-red-500/10 border-red-500/20",
-    iconColor: "text-red-400",
-    confirmBtn: "bg-red-600 hover:bg-red-500 text-white",
+    iconColor: "text-rose-600 dark:text-rose-400",
+    confirmBtn: "bg-rose-600 hover:bg-rose-700 text-white",
   },
 };
 
 function VariantIcon({ variant }: { variant: DialogVariant }) {
-  if (variant === "success") return <CheckCircle2 size={18} />;
-  if (variant === "error") return <XCircle size={18} />;
-  if (variant === "warning" || variant === "danger") return <AlertTriangle size={18} />;
-  return <Info size={18} />;
+  if (variant === "success") return <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />;
+  if (variant === "error") return <XCircle className="h-4 w-4" strokeWidth={1.5} />;
+  if (variant === "warning" || variant === "danger") {
+    return <AlertTriangle className="h-4 w-4" strokeWidth={1.5} />;
+  }
+  return <Info className="h-4 w-4" strokeWidth={1.5} />;
 }
 
 export function DialogProvider({ children }: { children: ReactNode }) {
@@ -268,19 +267,20 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         aria-describedby={descId}
         onClose={handleClose}
         {...({ closedby: "any" } as Record<string, string>)}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-0 text-zinc-100 shadow-2xl shadow-black/70"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-0 text-slate-900 dark:text-zinc-100 shadow-lg"
       >
         {activeRequest && (
-          <form method="dialog" className="p-6 space-y-5">
+          <form method="dialog" className="p-5 space-y-4">
             {/* Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconColor}`}
-                >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`shrink-0 ${meta.iconColor}`}>
                   <VariantIcon variant={variant} />
-                </div>
-                <h2 id={titleId} className="text-base font-semibold text-zinc-100 leading-snug">
+                </span>
+                <h2
+                  id={titleId}
+                  className="text-[15px] font-medium text-slate-900 dark:text-zinc-100 leading-snug"
+                >
                   {activeRequest.title}
                 </h2>
               </div>
@@ -289,25 +289,28 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 type="submit"
                 value="cancel"
                 aria-label="Kapat"
-                className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors shrink-0 cursor-pointer"
+                className="p-1 text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-md transition-colors shrink-0 cursor-pointer"
               >
-                <X size={16} />
+                <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
 
             {/* Message */}
-            <p id={descId} className="text-sm text-zinc-300 leading-relaxed whitespace-pre-line">
+            <p
+              id={descId}
+              className="text-[13px] text-slate-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line"
+            >
               {activeRequest.message}
             </p>
 
             {/* Footer Actions */}
-            <div className="flex items-center justify-end gap-2.5 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/80 dark:border-zinc-800">
               {activeRequest.kind === "confirm" && (
                 <button
                   ref={cancelBtnRef}
                   type="submit"
                   value="cancel"
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700 text-xs font-medium transition-colors cursor-pointer"
                 >
                   {activeRequest.cancelText}
                 </button>
@@ -317,7 +320,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 ref={confirmBtnRef}
                 type="submit"
                 value="confirm"
-                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors shadow-sm cursor-pointer ${meta.confirmBtn}`}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${meta.confirmBtn}`}
               >
                 {activeRequest.confirmText}
               </button>
