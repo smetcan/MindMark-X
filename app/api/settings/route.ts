@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { settings, categories, bookmarks } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const settingsRows = await db.select().from(settings);
@@ -28,6 +30,13 @@ export async function GET() {
     return NextResponse.json({
       settings: config,
       categories: allCategories,
+      envProviders: {
+        google: Boolean(process.env.GOOGLE_API_KEY?.trim()),
+        openai: Boolean(process.env.OPENAI_API_KEY?.trim()),
+        anthropic: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+        deepseek: Boolean(process.env.DEEPSEEK_API_KEY?.trim()),
+        openrouter: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
+      },
       stats: {
         total: totalCount[0]?.count || 0,
         success: successCount[0]?.count || 0,

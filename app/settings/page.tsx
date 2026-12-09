@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings as SettingsIcon, Save, Plus, Trash2, CheckCircle2, Eye, Key, FolderSync } from "lucide-react";
+import { Settings as SettingsIcon, Save, Plus, Trash2, CheckCircle2, Eye, EyeOff, Key, FolderSync } from "lucide-react";
 
 interface Category {
   id: string;
@@ -9,6 +9,72 @@ interface Category {
   color: string;
   description: string;
 }
+
+interface ProviderDef {
+  id: "google" | "openai" | "anthropic" | "deepseek" | "openrouter";
+  name: string;
+  badge?: string;
+  description: string;
+  keyField: string;
+  modelField: string;
+  defaultModel: string;
+  placeholder: string;
+  envVar: string;
+}
+
+const AI_PROVIDERS: ProviderDef[] = [
+  {
+    id: "google",
+    name: "Google Gemini",
+    badge: "Önerilen",
+    description: "Ücretsiz kota ve hızlı Vision OCR desteği",
+    keyField: "google_api_key",
+    modelField: "google_model",
+    defaultModel: "gemini-2.5-flash",
+    placeholder: "AIzaSy...",
+    envVar: "GOOGLE_API_KEY",
+  },
+  {
+    id: "openai",
+    name: "OpenAI",
+    description: "api.openai.com (GPT-4o, GPT-4o-mini)",
+    keyField: "openai_api_key",
+    modelField: "openai_model",
+    defaultModel: "gpt-4o-mini",
+    placeholder: "sk-proj-...",
+    envVar: "OPENAI_API_KEY",
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic Claude",
+    description: "api.anthropic.com (Claude 3.5 Haiku/Sonnet)",
+    keyField: "anthropic_api_key",
+    modelField: "anthropic_model",
+    defaultModel: "claude-3-5-haiku-20241022",
+    placeholder: "sk-ant-...",
+    envVar: "ANTHROPIC_API_KEY",
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    description: "api.deepseek.com",
+    keyField: "deepseek_api_key",
+    modelField: "deepseek_model",
+    defaultModel: "deepseek-chat",
+    placeholder: "sk-...",
+    envVar: "DEEPSEEK_API_KEY",
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter",
+    description: "openrouter.ai (Çoklu model erişimi)",
+    keyField: "openrouter_api_key",
+    modelField: "openrouter_model",
+    defaultModel: "deepseek/deepseek-chat",
+    placeholder: "sk-or-v1-...",
+    envVar: "OPENROUTER_API_KEY",
+  },
+];
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, string>>({
@@ -27,6 +93,8 @@ export default function SettingsPage() {
     obsidian_vault_path: "C:\\Users\\smetc\\Documents\\Obsidian Vault\\30-Kaynaklar\\X Yer İmlerim",
   });
   const [categories, setCategories] = useState<Category[]>([]);
+  const [envProviders, setEnvProviders] = useState<Record<string, boolean>>({});
+  const [showApiKey, setShowApiKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [syncingObsidian, setSyncingObsidian] = useState(false);
@@ -47,9 +115,18 @@ export default function SettingsPage() {
       .then((data) => {
         if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings }));
         if (data.categories) setCategories(data.categories);
+        if (data.envProviders) setEnvProviders(data.envProviders);
       })
       .catch(() => {});
   }, []);
+
+  const activeProvider =
+    AI_PROVIDERS.find((p) => p.id === settings.active_provider) || AI_PROVIDERS[0];
+  const configuredProviders = AI_PROVIDERS.filter(
+    (p) => Boolean(settings[p.keyField]?.trim()) || Boolean(envProviders[p.id])
+  );
+  const activeHasDbKey = Boolean(settings[activeProvider.keyField]?.trim());
+  const activeHasEnvKey = Boolean(envProviders[activeProvider.id]);
 
   const handleSaveSettings = async () => {
     setSaving(true);
@@ -151,174 +228,149 @@ export default function SettingsPage() {
 
       {/* AI Providers Section */}
       <div className="p-6 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-6">
-        <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-          <Key size={18} className="text-blue-400" /> Yapay Zeka Sağlayıcıları
-        </h2>
-
-        {/* Active Provider Selector */}
-        <div>
-          <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-            Aktif Sağlayıcı
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {[
-              { id: "google", name: "Google Gemini", sub: "Ücretsiz kota, hızlı Vision OCR" },
-              { id: "openai", name: "OpenAI", sub: "api.openai.com (GPT-4o, GPT-4o-mini)" },
-              { id: "anthropic", name: "Anthropic Claude", sub: "api.anthropic.com (Claude 3.5 Haiku/Sonnet)" },
-              { id: "deepseek", name: "DeepSeek", sub: "api.deepseek.com" },
-              { id: "openrouter", name: "OpenRouter", sub: "openrouter.ai (Çoklu model)" },
-            ].map((p) => {
-              const isSelected = settings.active_provider === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSettings({ ...settings, active_provider: p.id })}
-                  className={`p-3.5 rounded-xl border text-left transition-all ${
-                    isSelected
-                      ? "border-blue-500 bg-blue-500/10 text-white"
-                      : "border-zinc-800 bg-zinc-950/40 text-zinc-400 hover:border-zinc-700"
-                  }`}
-                >
-                  <div className="font-semibold text-sm">{p.name}</div>
-                  <div className="text-[11px] text-zinc-500 mt-0.5">{p.sub}</div>
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
+            <Key size={18} className="text-blue-400" /> Yapay Zeka Sağlayıcısı
+          </h2>
+          {activeProvider.badge && (
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+              {activeProvider.badge}
+            </span>
+          )}
         </div>
 
-        {/* Google Gemini Credentials */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-sm text-zinc-200">Google Gemini Ayarları</span>
-            <span className="text-[11px] text-emerald-400 font-medium">Önerilen</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Single Unified Provider Form */}
+        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Gemini API Key</label>
-              <input
-                type="password"
-                value={settings.google_api_key || ""}
-                onChange={(e) => setSettings({ ...settings, google_api_key: e.target.value })}
-                placeholder="AIzaSy..."
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
+              <label
+                htmlFor="ai-provider-select"
+                className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5"
+              >
+                Aktif Sağlayıcı
+              </label>
+              <select
+                id="ai-provider-select"
+                value={activeProvider.id}
+                onChange={(e) => {
+                  setSettings({ ...settings, active_provider: e.target.value });
+                  setShowApiKey(false);
+                }}
+                className="w-full px-3.5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-medium text-zinc-100 focus:outline-none focus:border-blue-500/60"
+              >
+                {AI_PROVIDERS.map((p) => {
+                  const isConfigured =
+                    Boolean(settings[p.keyField]?.trim()) || Boolean(envProviders[p.id]);
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {isConfigured ? " ✓" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="text-[11px] text-zinc-500 mt-1.5">{activeProvider.description}</p>
             </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Model</label>
-              <input
-                type="text"
-                value={settings.google_model || "gemini-2.5-flash"}
-                onChange={(e) => setSettings({ ...settings, google_model: e.target.value })}
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-            </div>
-          </div>
-        </div>
 
-        {/* OpenAI Credentials */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <span className="font-semibold text-sm text-zinc-200">OpenAI Ayarları</span>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">OpenAI API Key</label>
+              <label
+                htmlFor="ai-provider-model"
+                className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5"
+              >
+                Model
+              </label>
               <input
-                type="password"
-                value={settings.openai_api_key || ""}
-                onChange={(e) => setSettings({ ...settings, openai_api_key: e.target.value })}
-                placeholder="sk-proj-..."
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Model</label>
-              <input
+                id="ai-provider-model"
                 type="text"
-                value={settings.openai_model || "gpt-4o-mini"}
-                onChange={(e) => setSettings({ ...settings, openai_model: e.target.value })}
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                value={settings[activeProvider.modelField] ?? activeProvider.defaultModel}
+                onChange={(e) =>
+                  setSettings({ ...settings, [activeProvider.modelField]: e.target.value })
+                }
+                placeholder={activeProvider.defaultModel}
+                className="w-full px-3.5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
               />
+              <p className="text-[11px] text-zinc-500 mt-1.5">
+                Varsayılan: <span className="font-mono text-zinc-400">{activeProvider.defaultModel}</span>
+              </p>
             </div>
           </div>
-        </div>
 
-        {/* Anthropic Claude Credentials */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <span className="font-semibold text-sm text-zinc-200">Anthropic Claude Ayarları</span>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Anthropic API Key</label>
-              <input
-                type="password"
-                value={settings.anthropic_api_key || ""}
-                onChange={(e) => setSettings({ ...settings, anthropic_api_key: e.target.value })}
-                placeholder="sk-ant-..."
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor="ai-provider-apikey"
+                className="text-xs font-semibold text-zinc-400 uppercase tracking-wider"
+              >
+                {activeProvider.name} API Key
+              </label>
+              <span
+                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+                  activeHasDbKey
+                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                    : activeHasEnvKey
+                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                }`}
+              >
+                {activeHasDbKey
+                  ? "SQLite'da kayıtlı"
+                  : activeHasEnvKey
+                  ? `.env (${activeProvider.envVar}) aktif`
+                  : "Anahtar girilmedi"}
+              </span>
             </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Model</label>
-              <input
-                type="text"
-                value={settings.anthropic_model || "claude-3-5-haiku-20241022"}
-                onChange={(e) => setSettings({ ...settings, anthropic_model: e.target.value })}
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-            </div>
-          </div>
-        </div>
 
-        {/* DeepSeek Credentials */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <span className="font-semibold text-sm text-zinc-200">DeepSeek Ayarları</span>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">DeepSeek API Key</label>
+            <div className="relative">
               <input
-                type="password"
-                value={settings.deepseek_api_key || ""}
-                onChange={(e) => setSettings({ ...settings, deepseek_api_key: e.target.value })}
-                placeholder="sk-..."
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
+                id="ai-provider-apikey"
+                type={showApiKey ? "text" : "password"}
+                value={settings[activeProvider.keyField] || ""}
+                onChange={(e) =>
+                  setSettings({ ...settings, [activeProvider.keyField]: e.target.value })
+                }
+                placeholder={activeProvider.placeholder}
+                className="w-full pl-3.5 pr-10 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500/60"
               />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Model</label>
-              <input
-                type="text"
-                value={settings.deepseek_model || "deepseek-chat"}
-                onChange={(e) => setSettings({ ...settings, deepseek_model: e.target.value })}
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((prev) => !prev)}
+                aria-label={showApiKey ? "API anahtarını gizle" : "API anahtarını göster"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+              >
+                {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* OpenRouter Credentials */}
-        <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80 space-y-3">
-          <span className="font-semibold text-sm text-zinc-200">OpenRouter Ayarları</span>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">OpenRouter API Key</label>
-              <input
-                type="password"
-                value={settings.openrouter_api_key || ""}
-                onChange={(e) => setSettings({ ...settings, openrouter_api_key: e.target.value })}
-                placeholder="sk-or-v1-..."
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
+          {configuredProviders.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[11px] text-zinc-500">Tanımlı sağlayıcılar:</span>
+              {configuredProviders.map((p) => {
+                const isSelected = p.id === activeProvider.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSettings({ ...settings, active_provider: p.id });
+                      setShowApiKey(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                      isSelected
+                        ? "bg-blue-600/20 text-blue-300 border-blue-500/40"
+                        : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
+                    }`}
+                  >
+                    ✓ {p.name}
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Model ID</label>
-              <input
-                type="text"
-                value={settings.openrouter_model || "deepseek/deepseek-chat"}
-                onChange={(e) => setSettings({ ...settings, openrouter_model: e.target.value })}
-                className="w-full px-3.5 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60"
-              />
-            </div>
-          </div>
+          )}
+
+          <p className="text-[11px] text-zinc-500 pt-1 border-t border-zinc-800/80">
+            Buraya girdiğiniz API anahtarı yerel SQLite veritabanına (VPS&apos;te <code className="text-zinc-400">chmod 600</code>) kaydedilir. Boş bırakılırsa sunucudaki <code className="text-zinc-400">{activeProvider.envVar}</code> ortam değişkeni kullanılır.
+          </p>
         </div>
 
         {/* Vision OCR Toggle */}

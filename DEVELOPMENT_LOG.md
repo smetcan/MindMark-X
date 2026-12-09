@@ -1,3 +1,30 @@
+## 2026-12-09 13:03 — Ayarlar Ekranı Tekil Yapay Zeka Sağlayıcısı Formuna Sadeleştirildi
+
+- **Type:** `Refactor`
+- **Status:** `Completed`
+- **Branch:** `main`
+- **Commit:** `pending`
+- **Developer:** `AI Agent`
+- **Scope:** `Ayarlar Arayüzü (/settings) & /api/settings`
+
+### Summary
+Ayarlar sayfasındaki 5 ayrı yapay zeka sağlayıcısı kartı kaldırılarak tek bir birleşik forma dönüştürüldü. Kullanıcı artık tek açılır menüden sağlayıcı seçip model ve göster/gizle destekli API anahtarını girerek kaydedebiliyor, tanımlı sağlayıcılar arasında hızlı geçiş yapabiliyor ve `.env` fallback durumunu doğrudan görebiliyor.
+
+### Changes
+- `app/api/settings/route.ts`:
+  - `force-dynamic` eklendi ve `GET` yanıtına gizli anahtarları ifşa etmeden yalnızca boolean `.env` durumunu gösteren `envProviders` alanı eklendi.
+- `app/settings/page.tsx`:
+  - 5 ayrı sağlayıcı bloğu yerine tek birleşik sağlayıcı formu (`Aktif Sağlayıcı` dropdown, `Model`, göster/gizle düğmeli `API Key`, SQLite / `.env` durum rozeti ve tanımlı sağlayıcılar için tek tık geçiş çipleri) oluşturuldu.
+  - Anahtarların SQLite `settings` tablosunda saklandığı ve boş bırakılırsa ilgili `.env` değişkeninin fallback olarak kullanıldığı bilgisi eklendi.
+
+### Validation
+- `npx tsc --noEmit` — `PASS`
+- `npx tsx test/verify.ts` — `PASS`
+- `npm run build` — `PASS`
+
+### Notes
+X.com `postMessage` köprüsü (`f309c87`) ile birlikte Contabo VPS'e canlı dağıtıma hazır.
+
 ## 2026-12-09 12:30 — X.com CSP Engelini Aşan Bookmarklet postMessage Köprüsü Eklendi
 
 - **Type:** `Fix`
